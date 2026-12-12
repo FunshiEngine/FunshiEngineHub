@@ -192,6 +192,9 @@ class CapturasTest {
         capturar("08-workshop", alto = 1180) { HubApp(estado) }
         capturar("09-workshop-soltando", alto = 980) { HubApp(estado, inicioWorkshop = InicioWorkshop(arrastrando = true)) }
         capturar("10-workshop-quitar") { HubApp(estado, inicioWorkshop = InicioWorkshop(quitar = estado.mods.first { it.manifiesto?.id == "Leo.Sombras" })) }
+        estado.seccion = Seccion.COMMUNITY
+        capturar("16-community") { HubApp(estado) }
+        estado.seccion = Seccion.WORKSHOP
         estado.elegirMods(estado.proyectos.first { it.nombre == "Plataformas 2D" })
         capturar("13-workshop-proyecto") { HubApp(estado) }
         estado.elegirMods(estado.proyectos.first { it.nombre == "Demo de luces" })
