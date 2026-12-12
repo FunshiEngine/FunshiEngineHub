@@ -1,13 +1,13 @@
 name: CI
 
-# En cada push a main y en cada pull request, en Linux y Windows:
+# En cada push a main o a una rama feat/ y en cada pull request, en Linux y Windows:
 #   - app: pruebas del nucleo y de la interfaz; en Linux deja las capturas
 #     de pantalla como artefacto.
 #   - lanzador: compila FunshiEngine, FunshiCLI y FunshiMCP y corre sus pruebas.
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
   pull_request:
   workflow_dispatch:
 
