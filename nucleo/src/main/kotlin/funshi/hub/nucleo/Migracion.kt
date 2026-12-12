@@ -46,7 +46,7 @@ object Migracion {
         ParteDatos("FunshiEngine-DATA/Proyects", "Proyectos", true),
         ParteDatos("FunshiEngine-DATA/Configuraciones", "Configuraciones del motor", true),
         ParteDatos("FunshiEngine-DATA/Mods", "Mods", true),
-        ParteDatos("config", "Configuracion de las apps", true),
+        ParteDatos("config", "Configuración de las apps", true),
         ParteDatos("FunshiEngine-DATA/Toolchains", "Toolchains", false),
         ParteDatos("FunshiEngine-DATA/Exportaciones", "Exportaciones", false),
     )
@@ -118,8 +118,8 @@ object Migracion {
         partes: Collection<ParteDatos> = PARTES.filter { it.porDefecto },
         resolver: (String) -> ResolucionConflicto = { ResolucionConflicto.SALTEAR },
     ): ResultadoMigracion {
-        val hacia = versiones.leer(haciaId) ?: error("La version $haciaId no esta instalada")
-        requireNotNull(versiones.leer(desdeId)) { "La version $desdeId no esta instalada" }
+        val hacia = versiones.leer(haciaId) ?: error("La versión $haciaId no está instalada")
+        requireNotNull(versiones.leer(desdeId)) { "La versión $desdeId no está instalada" }
         val r = migrar(versiones.rutas.version(desdeId).home, versiones.rutas.version(haciaId).home, partes, resolver)
         versiones.guardar(hacia.copy(migraciones = hacia.migraciones + MigracionHecha(desdeId, Versiones.ahora(), r.copiados)))
         return r

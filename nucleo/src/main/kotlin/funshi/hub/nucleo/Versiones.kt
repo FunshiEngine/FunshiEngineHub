@@ -44,13 +44,13 @@ class Versiones(val rutas: RutasHub) {
     fun activa(): VersionInstalada? = config().versionActiva.takeIf { it.isNotEmpty() }?.let { leer(it) }
 
     fun activar(id: String) {
-        require(leer(id) != null) { "La version $id no esta instalada" }
+        require(leer(id) != null) { "La versión $id no está instalada" }
         guardarConfig(config().copy(versionActiva = id))
     }
 
     /** Desinstala una version: borra su carpeta entera, datos incluidos. */
     fun eliminar(id: String) {
-        require(esIdValido(id)) { "Id invalido: $id" }
+        require(esIdValido(id)) { "Id inválido: $id" }
         Archivos.borrarArbol(rutas.version(id).raiz)
         val c = config()
         if (c.versionActiva == id) guardarConfig(c.copy(versionActiva = instaladas().firstOrNull()?.id.orEmpty()))

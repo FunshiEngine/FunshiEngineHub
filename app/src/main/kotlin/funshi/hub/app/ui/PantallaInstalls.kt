@@ -56,7 +56,7 @@ fun PantallaInstalls(estado: EstadoHub, dialogoInicial: DialogoInstalls? = null)
     val ocupado = estado.trabajo != null
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        TituloPantalla("Installs", "Cada version tiene su motor, sus apps y sus propios datos") {
+        TituloPantalla("Installs", "Cada versión tiene su motor, sus apps y sus propios datos") {
             OutlinedButton(onClick = { dialogo = DialogoInstalls.Importar }, enabled = !ocupado) {
                 Icon(Icons.Outlined.DriveFolderUpload, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -66,7 +66,7 @@ fun PantallaInstalls(estado: EstadoHub, dialogoInicial: DialogoInstalls? = null)
             Button(onClick = { dialogo = DialogoInstalls.Agregar }, enabled = !ocupado && estado.catalogoActual != null) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Agregar version")
+                Text("Agregar versión")
             }
         }
 
@@ -75,7 +75,7 @@ fun PantallaInstalls(estado: EstadoHub, dialogoInicial: DialogoInstalls? = null)
 
         if (estado.versiones.isEmpty()) {
             Tarjeta(Modifier.fillMaxWidth()) {
-                Vacio(Icons.Outlined.Inventory2, "No hay versiones instaladas", "Agrega una del catalogo o importa una carpeta con un motor que ya tengas.")
+                Vacio(Icons.Outlined.Inventory2, "No hay versiones instaladas", "Agregá una del catálogo o importá una carpeta con un motor que ya tengas.")
             }
         }
         for (v in estado.versiones) TarjetaVersion(estado, v, v.id == estado.activa) { dialogo = it }
@@ -102,12 +102,12 @@ private fun EstadoCatalogo(estado: EstadoHub) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (c.origen == OrigenCatalogo.CACHE) "Se muestra el catalogo guardado" else "No se pudo leer el catalogo de versiones",
+                    if (c.origen == OrigenCatalogo.CACHE) "Se muestra el catálogo guardado" else "No se pudo leer el catálogo de versiones",
                     fontWeight = FontWeight.Medium,
                 )
                 TextoSecundario(
-                    if (c.origen == OrigenCatalogo.CACHE) "No hubo conexion. Las versiones instaladas se pueden usar igual."
-                    else "Sin catalogo no se pueden agregar versiones; las instaladas se pueden usar igual.",
+                    if (c.origen == OrigenCatalogo.CACHE) "No hubo conexión. Las versiones instaladas se pueden usar igual."
+                    else "Sin catálogo no se pueden agregar versiones; las instaladas se pueden usar igual.",
                 )
             }
             TextButton(onClick = { estado.cargarCatalogo() }) { Text("Reintentar") }
@@ -147,7 +147,7 @@ private fun TarjetaVersion(estado: EstadoHub, v: VersionInstalada, activa: Boole
                     buildString {
                         append("Motor ${v.motor.version}")
                         if (v.instalada.isNotEmpty()) append(" · instalada el ${fechaIso(v.instalada)}")
-                        v.migraciones.lastOrNull()?.let { append(" · datos traidos de ${it.desde}") }
+                        v.migraciones.lastOrNull()?.let { append(" · datos traídos de ${it.desde}") }
                     },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -166,10 +166,10 @@ private fun TarjetaVersion(estado: EstadoHub, v: VersionInstalada, activa: Boole
             TextButton(onClick = { abrir(DialogoInstalls.Editar(v.id)) }, enabled = !ocupado) { Text("Edit") }
             var menu by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Mas") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Más") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Traer datos de otra version") },
+                        text = { Text("Traer datos de otra versión") },
                         enabled = !ocupado && estado.versiones.size > 1,
                         onClick = { menu = false; abrir(DialogoInstalls.Migrar(v.id)) },
                     )

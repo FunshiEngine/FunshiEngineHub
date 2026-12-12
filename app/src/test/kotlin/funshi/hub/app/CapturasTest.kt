@@ -80,7 +80,7 @@ class CapturasTest {
         Files.createDirectories(viejaDir.mods)
         Files.writeString(viejaDir.mods.resolve("particulas.json"), "x".repeat(12_000))
         val proyectos = rutas.version("0.6.31").proyectos
-        listOf("Plataformas 2D" to ("0.6.31" to "2026-12-11T18:40:00Z"), "Demo de luces" to ("0.6.4" to "2026-12-09T10:15:00Z"), "Prueba fisica" to ("0.6.31" to "2026-12-01T21:00:00Z"))
+        listOf("Plataformas 2D" to ("0.6.31" to "2026-12-11T18:40:00Z"), "Demo de luces" to ("0.6.4" to "2026-12-09T10:15:00Z"), "Prueba física" to ("0.6.31" to "2026-12-01T21:00:00Z"))
             .forEach { (nombre, datos) ->
                 val dir = proyectos.resolve(nombre)
                 Files.createDirectories(dir)
@@ -92,7 +92,7 @@ class CapturasTest {
         fun p(n: String) = mapOf("linux-x64" to Paquete("https://example.invalid/$n.tar.gz", sha), "windows-x64" to Paquete("https://example.invalid/$n.zip", sha))
         val catalogo = Catalogo(
             motores = listOf(
-                MotorCatalogo(version = "0.6.32", fecha = "2026-12-12", notas = "Resaltado de seleccion y canvas por componente.", paquetes = p("m0632"), apps = mapOf("ai" to AppFijada("1.1.2"))),
+                MotorCatalogo(version = "0.6.32", fecha = "2026-12-12", notas = "Resaltado de selección y canvas por componente.", paquetes = p("m0632"), apps = mapOf("ai" to AppFijada("1.1.2"))),
                 MotorCatalogo(version = "0.6.31", paquetes = p("m0631"), apps = mapOf("ai" to AppFijada("1.1.2"))),
                 MotorCatalogo(version = "0.6.4", paquetes = p("m064"), apps = mapOf("ai" to AppFijada("1.0.0"))),
             ),

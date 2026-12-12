@@ -38,8 +38,8 @@ import funshi.hub.nucleo.SitioCargado
 fun PantallaLearn(estado: EstadoHub) {
     val sitio = estado.sitio
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        TituloPantalla("Learn", "Guias y documentacion de FunshiEngine") {
-            BotonWeb(estado, EstadoHub.DOCS, "Abrir la documentacion")
+        TituloPantalla("Learn", "Guías y documentación de FunshiEngine") {
+            BotonWeb(estado, EstadoHub.DOCS, "Abrir la documentación")
         }
         AvisoSitio(sitio)
         val secciones = sitio?.guiasPorSeccion().orEmpty()
@@ -47,8 +47,8 @@ fun PantallaLearn(estado: EstadoHub) {
             Tarjeta(Modifier.fillMaxWidth()) {
                 Vacio(
                     Icons.Outlined.School,
-                    if (sitio == null) "Cargando las guias" else "No hay guias para mostrar",
-                    if (sitio == null) "Se bajan de la web de FunshiEngine." else "La documentacion completa sigue en la web.",
+                    if (sitio == null) "Cargando las guías" else "No hay guías para mostrar",
+                    if (sitio == null) "Se bajan de la web de FunshiEngine." else "La documentación completa sigue en la web.",
                 )
             }
             return@Column
@@ -104,7 +104,7 @@ fun BotonWeb(estado: EstadoHub, url: String, texto: String) {
 fun AvisoSitio(sitio: SitioCargado?) {
     if (sitio == null || sitio.origen == OrigenCatalogo.RED) return
     val texto = if (sitio.origen == OrigenCatalogo.CACHE)
-        "No se pudo conectar con la web. Se muestra lo que se bajo la ultima vez."
+        "No se pudo conectar con la web. Se muestra lo que se bajó la última vez."
     else "No se pudo conectar con la web."
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.CloudOff, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

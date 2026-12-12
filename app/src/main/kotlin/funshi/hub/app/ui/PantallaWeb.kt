@@ -43,7 +43,7 @@ fun PantallaWeb(estado: EstadoHub) {
             Tarjeta(Modifier.weight(1.3f)) {
                 TituloBloque("Versiones del motor", Icons.Outlined.NewReleases)
                 if (versiones.isEmpty()) {
-                    TextoSecundario("Las versiones aparecen cuando se puede bajar el catalogo.")
+                    TextoSecundario("Las versiones aparecen cuando se puede bajar el catálogo.")
                 }
                 versiones.forEachIndexed { i, m ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -66,7 +66,7 @@ fun PantallaWeb(estado: EstadoHub) {
                 }
             }
             Tarjeta(Modifier.weight(1f)) {
-                TituloBloque("Proyectos de la organizacion", Icons.Outlined.Apps)
+                TituloBloque("Proyectos de la organización", Icons.Outlined.Apps)
                 val proyectos = estado.sitio?.proyectos().orEmpty()
                 if (proyectos.isEmpty()) TextoSecundario("Se bajan de la web de FunshiEngine.")
                 proyectos.forEachIndexed { i, p ->

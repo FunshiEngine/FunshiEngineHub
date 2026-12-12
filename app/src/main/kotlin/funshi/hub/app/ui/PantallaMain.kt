@@ -52,13 +52,13 @@ import funshi.hub.nucleo.EstadoDependencia
 fun PantallaMain(estado: EstadoHub) {
     val v = estado.versionActiva
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        TituloPantalla("Main", "Lo que abre FunshiEngine, desde aca o desde su acceso directo")
+        TituloPantalla("Main", "Lo que abre FunshiEngine, desde acá o desde su acceso directo")
         if (v == null) {
             Tarjeta(Modifier.fillMaxWidth()) {
                 Vacio(
                     Icons.Outlined.Inventory2,
-                    "Todavia no hay una version de FunshiEngine",
-                    "Instala una desde Installs y aparece aca, lista para abrir.",
+                    "Todavía no hay una versión de FunshiEngine",
+                    "Instalá una desde Installs y aparece acá, lista para abrir.",
                 ) { Button(onClick = { estado.seccion = Seccion.INSTALLS }) { Text("Ir a Installs") } }
             }
             return@Column
@@ -67,9 +67,9 @@ fun PantallaMain(estado: EstadoHub) {
         Tarjeta(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Version", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Versión", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     SelectorVersion(estado)
-                    TextoSecundario("Motor ${v.motor.version} · datos propios en la carpeta de esta version")
+                    TextoSecundario("Motor ${v.motor.version} · datos propios en la carpeta de esta versión")
                 }
                 OutlinedButton(onClick = { estado.abrirCarpeta(estado.rutas.version(v.id).datos) }) {
                     Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
@@ -89,7 +89,7 @@ fun PantallaMain(estado: EstadoHub) {
             Tarjeta(Modifier.weight(1.4f)) {
                 TituloBloque("Proyectos", Icons.Outlined.ViewInAr)
                 if (estado.proyectos.isEmpty()) {
-                    TextoSecundario("Esta version no tiene proyectos todavia. Crealos desde el motor, o traelos de otra version en Installs.")
+                    TextoSecundario("Esta versión no tiene proyectos todavía. Crealos desde el motor, o traelos de otra versión en Installs.")
                 }
                 estado.proyectos.forEachIndexed { i, p ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

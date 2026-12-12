@@ -15,17 +15,17 @@ import funshi.hub.app.estado.Seccion
 @Composable
 fun PantallaPendiente(estado: EstadoHub, s: Seccion) {
     val (subtitulo, texto, enlace) = when (s) {
-        Seccion.WORKSHOP -> Triple("Mods, plantillas y assets", "El Workshop todavia no esta disponible.", null)
-        Seccion.COMMUNITY -> Triple("Proyectos y gente de la comunidad", "Community todavia no esta disponible.", null)
+        Seccion.WORKSHOP -> Triple("Mods, plantillas y assets", "El Workshop todavía no está disponible.", null)
+        Seccion.COMMUNITY -> Triple("Proyectos y gente de la comunidad", "Community todavía no está disponible.", null)
         else -> Triple("", "", null)
     }
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         TituloPantalla(s.titulo, subtitulo)
         Tarjeta(Modifier.fillMaxWidth()) {
             if (enlace != null) {
-                Vacio(s.icono(), "Proximamente", texto) { Button(onClick = { estado.abrirWeb(enlace) }) { Text("Abrir la web") } }
+                Vacio(s.icono(), "Próximamente", texto) { Button(onClick = { estado.abrirWeb(enlace) }) { Text("Abrir la web") } }
             } else {
-                Vacio(s.icono(), "Proximamente", texto)
+                Vacio(s.icono(), "Próximamente", texto)
             }
         }
     }

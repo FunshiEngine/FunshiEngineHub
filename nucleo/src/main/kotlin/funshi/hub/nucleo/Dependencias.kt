@@ -31,7 +31,7 @@ object Dependencias {
     ): List<Dependencia> {
         val r = mutableListOf<Dependencia>()
         r += if (jdk != null) Dependencia("JDK", EstadoDependencia.BIEN, jdk.toString())
-        else Dependencia("JDK", EstadoDependencia.FALTA, "No se encontro un JDK con javac. Los scripts Java no van a compilar.")
+        else Dependencia("JDK", EstadoDependencia.FALTA, "No se encontró un JDK con javac. Los scripts Java no van a compilar.")
 
         val motorCat = catalogo?.motor(v.motor.version)
         for (h in Herramienta.apps) {

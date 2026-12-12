@@ -34,7 +34,7 @@ object Lanzamiento {
         log: Path? = null,
     ): Process {
         val exe = h.ejecutableEn(carpeta, plataforma)
-        if (!Files.isRegularFile(exe)) throw IOException("${h.nombre} no esta instalado en la version ${carpeta.id}")
+        if (!Files.isRegularFile(exe)) throw IOException("${h.nombre} no está instalado en la versión ${carpeta.id}")
         val pb = ProcessBuilder(comando(carpeta, h, plataforma, args)).directory(exe.parent.toFile())
         val env = pb.environment()
         val nuevo = entorno(env, carpeta)

@@ -77,19 +77,19 @@ data class Catalogo(
             for ((clave, p) in paquetes) {
                 if (Plataforma.desdeClave(clave) == null) problemas += "$donde: plataforma desconocida '$clave'"
                 if (!p.url.startsWith("https://")) problemas += "$donde/$clave: la URL no es https"
-                if (!sha.matches(p.sha256)) problemas += "$donde/$clave: sha256 invalido"
+                if (!sha.matches(p.sha256)) problemas += "$donde/$clave: sha256 inválido"
             }
         }
         motores.groupBy { it.version }.filter { it.value.size > 1 }
             .forEach { problemas += "motor ${it.key} repetido" }
         for (m in motores) {
-            if (!Versiones.esValida(m.version)) problemas += "motor: version invalida '${m.version}'"
+            if (!Versiones.esValida(m.version)) problemas += "motor: versión inválida '${m.version}'"
             revisar("motor ${m.version}", m.paquetes)
             for ((clave, fijada) in m.apps) {
                 val h = Herramienta.desdeClave(clave)
                 if (h == null || !h.esApp) problemas += "motor ${m.version}: app desconocida '$clave'"
                 else if (app(h, fijada.version) == null)
-                    problemas += "motor ${m.version}: ${h.nombre} ${fijada.version} no esta en el catalogo"
+                    problemas += "motor ${m.version}: ${h.nombre} ${fijada.version} no está en el catálogo"
             }
         }
         for ((clave, lista) in apps) {

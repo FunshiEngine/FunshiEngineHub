@@ -144,9 +144,9 @@ class EstadoHub(
         versionesStore.guardar(v.copy(nombre = nombre.trim().ifEmpty { v.motor.version }))
     }
 
-    fun eliminar(id: String) = enSegundoPlano("Eliminando la version $id", "Borrando archivos") {
+    fun eliminar(id: String) = enSegundoPlano("Eliminando la versión $id", "Borrando archivos") {
         versionesStore.eliminar(id)
-        "Se elimino la version $id"
+        "Se eliminó la versión $id"
     }
 
     fun instalar(motor: MotorCatalogo, apps: Set<Herramienta>, nombre: String, traerDatosDe: String?) {
@@ -158,7 +158,7 @@ class EstadoHub(
                 trabajo = Trabajo("Trayendo datos de $traerDatosDe", "Copiando proyectos y configuraciones", null)
                 Migracion.migrarVersiones(versionesStore, traerDatosDe, v.id)
             }
-            "FunshiEngine ${motor.version} quedo instalado"
+            "FunshiEngine ${motor.version} quedó instalado"
         }
     }
 
@@ -167,24 +167,24 @@ class EstadoHub(
         val v = versionesStore.leer(id) ?: return
         val motor = c.motor(v.motor.version)
         val app = (if (motor != null) c.appPara(motor, h, plataforma) else c.ultimaApp(h, plataforma)) ?: run {
-            mensaje = "El catalogo no tiene ${h.nombre} para esta plataforma"
+            mensaje = "El catálogo no tiene ${h.nombre} para esta plataforma"
             return
         }
         enSegundoPlano("Instalando ${h.nombre} ${app.version}", "Preparando") {
             instalador.ponerApp(id, h, app, { e -> informar("Instalando ${h.nombre} ${app.version}", e) }, { cancelarTrabajo })
-            "${h.nombre} ${app.version} quedo instalado en la version $id"
+            "${h.nombre} ${app.version} quedó instalado en la versión $id"
         }
     }
 
     fun quitarApp(id: String, h: Herramienta) = enSegundoPlano("Quitando ${h.nombre}", "Borrando archivos") {
         instalador.quitarApp(id, h)
-        "Se quito ${h.nombre} de la version $id"
+        "Se quitó ${h.nombre} de la versión $id"
     }
 
     fun importarMotor(carpeta: Path, version: String, nombre: String) =
         enSegundoPlano("Importando $carpeta", "Copiando el motor") {
             val v = instalador.importarMotor(carpeta, version, nombre)
-            "Se agrego la version ${v.id}"
+            "Se agregó la versión ${v.id}"
         }
 
     fun previaMigracion(desde: String, hacia: String): PreviaMigracion =
@@ -241,7 +241,7 @@ class EstadoHub(
 
     private fun enSegundoPlano(titulo: String, detalle: String, accion: suspend () -> String) {
         if (trabajo != null) {
-            mensaje = "Espera a que termine: ${trabajo?.titulo}"
+            mensaje = "Esperá a que termine: ${trabajo?.titulo}"
             return
         }
         cancelarTrabajo = false
@@ -249,7 +249,7 @@ class EstadoHub(
         alcance.launch {
             val r = runCatching { withContext(io) { accion() } }
             trabajo = null
-            mensaje = r.getOrElse { if (cancelarTrabajo) "Se cancelo" else (it.message ?: "Algo fallo") }
+            mensaje = r.getOrElse { if (cancelarTrabajo) "Se canceló" else (it.message ?: "Algo falló") }
             recargar()
         }
     }

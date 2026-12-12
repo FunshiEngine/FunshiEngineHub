@@ -54,7 +54,7 @@ class CatalogoTest {
             ),
         )
         val p = malo.validar()
-        assertTrue(p.any { "version invalida" in it })
+        assertTrue(p.any { "versión inválida" in it })
         assertTrue(p.any { "plataforma desconocida" in it })
         assertTrue(p.any { "https" in it })
         assertTrue(p.any { "sha256" in it })

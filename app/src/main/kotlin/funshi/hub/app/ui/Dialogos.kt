@@ -45,7 +45,7 @@ import java.nio.file.Path
 import javax.swing.JFileChooser
 
 private val descripcionApp = mapOf(
-    Herramienta.AI to "Asistente y generacion de assets con IA",
+    Herramienta.AI to "Asistente y generación de assets con IA",
     Herramienta.MCP to "Servidor MCP para usar el motor desde agentes",
     Herramienta.CLI to "Compilar y exportar proyectos desde la terminal",
     Herramienta.ASSETS to "Generador de texturas, sonidos y mallas",
@@ -91,8 +91,8 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
         AlertDialog(
             onDismissRequest = cerrar,
             confirmButton = { TextButton(onClick = cerrar) { Text("Cerrar") } },
-            title = { Text("Agregar version") },
-            text = { Text("El catalogo no tiene motores para ${estado.plataforma.clave}.") },
+            title = { Text("Agregar versión") },
+            text = { Text("El catálogo no tiene motores para ${estado.plataforma.clave}.") },
         )
         return
     }
@@ -105,7 +105,7 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
     AlertDialog(
         onDismissRequest = cerrar,
         modifier = Modifier.widthIn(min = 560.dp),
-        title = { Text("Agregar version") },
+        title = { Text("Agregar versión") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Selector("Motor", motores, motor, { m -> "FunshiEngine ${m.version}" + if (m.canal != "estable") " (${m.canal})" else "" }) { motor = it }
@@ -126,15 +126,15 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
                             marcado = h in apps && app != null,
                             alCambiar = { if (it) apps.add(h) else apps.remove(h) },
                             titulo = h.nombre + (app?.let { " ${it.version}" } ?: ""),
-                            detalle = if (app == null) "No esta en el catalogo para esta plataforma" else descripcionApp[h],
+                            detalle = if (app == null) "No está en el catálogo para esta plataforma" else descripcionApp[h],
                             habilitado = app != null,
                         )
                     }
                 }
                 if (estado.versiones.isNotEmpty()) {
-                    Selector("Traer proyectos y configuraciones de", origenes, traerDe, { it?.let { id -> estado.etiquetaVersion(id) } ?: "Ninguna, empezar vacia" }) { traerDe = it }
+                    Selector("Traer proyectos y configuraciones de", origenes, traerDe, { it?.let { id -> estado.etiquetaVersion(id) } ?: "Ninguna, empezar vacía" }) { traerDe = it }
                     Text(
-                        "Se copian; la version de origen queda igual.",
+                        "Se copian; la versión de origen queda igual.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -174,7 +174,7 @@ fun DialogoApps(estado: EstadoHub, id: String, cerrar: () -> Unit) {
                                     instalada != null && disponible != null && disponible.version != instalada -> "Instalada $instalada · hay ${disponible.version}"
                                     instalada != null -> "Instalada $instalada"
                                     disponible != null -> "Disponible ${disponible.version}"
-                                    else -> "No esta en el catalogo"
+                                    else -> "No está en el catálogo"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -198,7 +198,7 @@ fun DialogoEditar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
     var nombre by remember { mutableStateOf(v.nombre) }
     AlertDialog(
         onDismissRequest = cerrar,
-        title = { Text("Editar version") },
+        title = { Text("Editar versión") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -235,16 +235,16 @@ fun DialogoMigrar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
                             marcado = parte in partes,
                             alCambiar = { if (it) partes.add(parte) else partes.remove(parte) },
                             titulo = parte.titulo,
-                            detalle = if (bytes == 0L) "Vacio" else EstadoHub.megas(bytes),
+                            detalle = if (bytes == 0L) "Vacío" else EstadoHub.megas(bytes),
                             habilitado = bytes > 0,
                         )
                     }
                 }
                 val conflictos = previa?.conflictos.orEmpty()
                 if (conflictos.isNotEmpty()) {
-                    Text("Ya estan en $id: ${conflictos.joinToString()}", fontWeight = FontWeight.Medium)
+                    Text("Ya están en $id: ${conflictos.joinToString()}", fontWeight = FontWeight.Medium)
                     for ((r, texto) in listOf(
-                        ResolucionConflicto.SALTEAR to "Dejar los de $id como estan",
+                        ResolucionConflicto.SALTEAR to "Dejar los de $id como están",
                         ResolucionConflicto.RENOMBRAR to "Copiarlos con otro nombre",
                         ResolucionConflicto.REEMPLAZAR to "Reemplazarlos por los de ${estado.etiquetaVersion(desde)}",
                     )) {
@@ -275,7 +275,7 @@ fun DialogoEliminar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
             Text(
                 "Se borra el motor, sus apps y su carpeta de datos" +
                     (if (proyectos > 0) ", con sus $proyectos proyectos" else "") +
-                    ". Esto no se puede deshacer. Si queres conservar los proyectos, traelos antes a otra version.",
+                    ". Esto no se puede deshacer. Si querés conservar los proyectos, traelos antes a otra versión.",
             )
         },
         confirmButton = {
@@ -300,7 +300,7 @@ fun DialogoImportar(estado: EstadoHub, cerrar: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Elegi la carpeta donde esta ${estado.plataforma.ejecutable("FunshiEngineGL")}, por ejemplo la de una instalacion anterior o un build propio. Se copia y la original queda igual.",
+                    "Elegí la carpeta donde está ${estado.plataforma.ejecutable("FunshiEngineGL")}, por ejemplo la de una instalación anterior o un build propio. Se copia y la original queda igual.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -311,7 +311,7 @@ fun DialogoImportar(estado: EstadoHub, cerrar: () -> Unit) {
                         if (selector.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) carpeta = selector.selectedFile.toPath()
                     }) { Text("Elegir") }
                 }
-                OutlinedTextField(version, { version = it }, label = { Text("Version del motor") }, placeholder = { Text("0.6.31") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(version, { version = it }, label = { Text("Versión del motor") }, placeholder = { Text("0.6.31") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },

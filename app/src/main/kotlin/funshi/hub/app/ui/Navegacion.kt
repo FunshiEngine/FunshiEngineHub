@@ -60,7 +60,7 @@ fun Navegacion(estado: EstadoHub) {
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(cs.surfaceContainer)
                 .clickable { estado.seccion = Seccion.INSTALLS }.padding(12.dp),
         ) {
-            Text("Version activa", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            Text("Versión activa", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Punto(if (v != null) TemaHub.bien else cs.outline)

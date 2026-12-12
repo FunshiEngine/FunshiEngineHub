@@ -26,7 +26,7 @@ class CatalogoRemoto(
             val texto = entrada.use { String(it.readNBytes(MAXIMO), Charsets.UTF_8) }
             val c = HubJson.decodeFromString(Catalogo.serializer(), texto)
             val problemas = c.validar()
-            require(problemas.isEmpty()) { "Catalogo con problemas: ${problemas.first()}" }
+            require(problemas.isEmpty()) { "Catálogo con problemas: ${problemas.first()}" }
             Archivos.escribirAtomico(rutas.catalogoCache, texto)
             c
         }

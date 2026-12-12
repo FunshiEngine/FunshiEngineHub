@@ -89,7 +89,7 @@ class Instalador(
         cancelado: () -> Boolean = { false },
     ): VersionInstalada {
         require(h.esApp)
-        val v = versiones.leer(id) ?: throw IOException("La version $id no esta instalada")
+        val v = versiones.leer(id) ?: throw IOException("La versión $id no está instalada")
         val p = app.paquetes[plataforma.clave]
             ?: throw IOException("${h.nombre} ${app.version} no tiene paquete para ${plataforma.clave}")
         val carpeta = rutas.version(id)
@@ -102,7 +102,7 @@ class Instalador(
 
     fun quitarApp(id: String, h: Herramienta): VersionInstalada {
         require(h.esApp)
-        val v = versiones.leer(id) ?: throw IOException("La version $id no esta instalada")
+        val v = versiones.leer(id) ?: throw IOException("La versión $id no está instalada")
         val carpeta = rutas.version(id)
         Archivos.borrarArbol(h.carpetaEn(carpeta))
         Registro.quitar(carpeta, h)
@@ -116,7 +116,7 @@ class Instalador(
      */
     fun importarMotor(carpetaMotor: Path, versionMotor: String, nombre: String = versionMotor): VersionInstalada {
         val exe = carpetaMotor.resolve(Herramienta.MOTOR.rutaEjecutable(plataforma))
-        if (!Files.isRegularFile(exe)) throw IOException("No esta ${exe.fileName} en $carpetaMotor")
+        if (!Files.isRegularFile(exe)) throw IOException("No está ${exe.fileName} en $carpetaMotor")
         val id = versiones.idLibre(versionMotor.ifBlank { "local" })
         val temporal = CarpetaVersion(rutas.versiones.resolve(".tmp-$id"))
         Archivos.borrarArbol(temporal.raiz)

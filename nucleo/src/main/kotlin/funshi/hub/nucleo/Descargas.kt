@@ -32,7 +32,7 @@ class FuenteHttp(
         val respuesta = cliente.send(pedido, HttpResponse.BodyHandlers.ofInputStream())
         if (respuesta.statusCode() !in 200..299) {
             respuesta.body().close()
-            throw IOException("La descarga respondio ${respuesta.statusCode()}: $url")
+            throw IOException("La descarga respondió ${respuesta.statusCode()}: $url")
         }
         val largo = respuesta.headers().firstValueAsLong("Content-Length").orElse(-1)
         return respuesta.body() to largo
@@ -97,7 +97,7 @@ object Descargas {
             }
             val obtenido = md.digest().joinToString("") { "%02x".format(it) }
             if (obtenido != esperado) {
-                throw ErrorDeVerificacion("El archivo bajado no coincide con el catalogo (sha256 $obtenido, se esperaba $esperado)")
+                throw ErrorDeVerificacion("El archivo bajado no coincide con el catálogo (sha256 $obtenido, se esperaba $esperado)")
             }
             Archivos.moverReemplazando(parcial, destino)
             return destino
