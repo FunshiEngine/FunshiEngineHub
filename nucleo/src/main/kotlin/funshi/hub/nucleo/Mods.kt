@@ -193,9 +193,15 @@ data class AvisoMod(val gravedad: GravedadAviso, val texto: String)
 /** Dónde está un mod: la carpeta Mods de la versión o la de un proyecto. */
 enum class AmbitoMod { VERSION, PROYECTO }
 
-data class ModInstalado(val paquete: PaqueteMod, val avisos: List<AvisoMod>, val ambito: AmbitoMod = AmbitoMod.VERSION) {
+data class ModInstalado(
+    val paquete: PaqueteMod,
+    val avisos: List<AvisoMod>,
+    val ambito: AmbitoMod = AmbitoMod.VERSION,
+    /** false si está en `Mods/Desactivados`, que el motor no lee. */
+    val activo: Boolean = true,
+) {
     val manifiesto: ManifiestoMod? get() = paquete.manifiesto
-    val seCarga: Boolean get() = avisos.none { it.gravedad == GravedadAviso.ERROR }
+    val seCarga: Boolean get() = activo && avisos.none { it.gravedad == GravedadAviso.ERROR }
 }
 
 /**
@@ -206,6 +212,7 @@ data class ModInstalado(val paquete: PaqueteMod, val avisos: List<AvisoMod>, val
  */
 object Mods {
     const val EXTENSION = "fmod"
+    const val DESACTIVADOS = "Desactivados"
     private const val MAX_MANIFIESTO = 1L shl 20
     private val BINARIOS = listOf("dll", "so", "dylib")
 
@@ -345,7 +352,7 @@ object Mods {
                 cambio = true
                 mod.copy(avisos = mod.avisos + AvisoMod(GravedadAviso.ERROR, "Necesita ${caida.id}, que no se carga"))
             }
-            if (!cambio) return lista
+            if (!cambio) return lista + desactivados(carpetas)
         }
     }
 
@@ -389,12 +396,76 @@ object Mods {
     fun nombreArchivo(m: ManifiestoMod): String =
         m.id.replace(Regex("[^0-9A-Za-z._-]"), "_") + "." + EXTENSION
 
+    /** Mods apagados por el Hub: no cuentan para las reglas del motor porque no los lee. */
+    private fun desactivados(carpetas: List<Pair<Path, AmbitoMod>>): List<ModInstalado> =
+        carpetas.flatMap { (c, ambito) ->
+            paquetes(carpetaDesactivados(c)).map { f ->
+                val p = leerPaquete(f)
+                val avisos = if (p.manifiesto == null) listOf(AvisoMod(GravedadAviso.ERROR, "Manifiesto inválido: " + (p.error ?: "no se pudo leer"))) else emptyList()
+                ModInstalado(p, avisos, ambito, activo = false)
+            }
+        }
+
+    /**
+     * `Mods/Desactivados`: el motor solo lee los `.fmod` de primer nivel, así
+     * que lo que está acá queda guardado sin cargarse.
+     */
+    fun carpetaDesactivados(carpeta: Path): Path = carpeta.resolve(DESACTIVADOS)
+
+    /** Mueve un mod activo a `Desactivados`. Si ahí había otra copia del mismo id, la reemplaza. */
+    fun desactivar(carpeta: Path, archivo: Path): Path {
+        val origen = dentroDe(carpeta, archivo)
+        val destinoDir = carpetaDesactivados(carpeta)
+        Files.createDirectories(destinoDir)
+        val id = leerPaquete(origen).manifiesto?.id
+        if (id != null) {
+            paquetes(destinoDir).filter { leerPaquete(it).manifiesto?.id == id && it.name != origen.name }.forEach { Files.deleteIfExists(it) }
+        }
+        val destino = destinoDir.resolve(origen.name)
+        Archivos.moverReemplazando(origen, destino)
+        return destino
+    }
+
+    /**
+     * Vuelve a activar un mod. Si ya hay uno activo con el mismo id, ese pasa a
+     * `Desactivados`, porque el motor no carga dos copias del mismo id.
+     * Devuelve el mod que se apagó para hacerle lugar, si hubo uno.
+     */
+    fun activar(carpeta: Path, archivo: Path): Path? {
+        val origen = dentroDe(carpetaDesactivados(carpeta), archivo)
+        val id = leerPaquete(origen).manifiesto?.id
+        val choca = if (id == null) null else paquetes(carpeta).firstOrNull { leerPaquete(it).manifiesto?.id == id }
+        var apagado: Path? = null
+        if (choca != null) {
+            apagado = choca
+            val temporal = Files.createTempFile(carpeta, ".activando-", ".tmp")
+            Archivos.moverReemplazando(choca, temporal)
+            Archivos.moverReemplazando(origen, carpeta.resolve(origen.name))
+            Archivos.moverReemplazando(temporal, carpetaDesactivados(carpeta).resolve(choca.name))
+        } else {
+            val destino = carpeta.resolve(origen.name)
+            require(!Files.exists(destino)) { "ya hay otro archivo ${origen.name} activo" }
+            Archivos.moverReemplazando(origen, destino)
+        }
+        return apagado
+    }
+
+    private fun dentroDe(carpeta: Path, archivo: Path): Path {
+        val ruta = archivo.toAbsolutePath().normalize()
+        require(ruta.parent == carpeta.toAbsolutePath().normalize() && esPaquete(ruta) && Files.isRegularFile(ruta)) {
+            "ese archivo no es un mod de esta carpeta"
+        }
+        return ruta
+    }
+
     /** `<proyecto>/Mods`, la carpeta que el motor lee con el proyecto abierto. */
     fun carpetaProyecto(proyecto: Path): Path = proyecto.resolve("Mods")
 
+    /** Borra un mod, activo o desactivado. */
     fun quitar(carpeta: Path, archivo: Path) {
         val dentro = archivo.toAbsolutePath().normalize()
-        require(dentro.parent == carpeta.toAbsolutePath().normalize() && esPaquete(dentro)) {
+        val base = carpeta.toAbsolutePath().normalize()
+        require((dentro.parent == base || dentro.parent == carpetaDesactivados(base)) && esPaquete(dentro)) {
             "solo se quitan .fmod de la carpeta de mods"
         }
         Files.deleteIfExists(dentro)

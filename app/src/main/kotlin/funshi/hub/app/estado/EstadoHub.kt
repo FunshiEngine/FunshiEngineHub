@@ -265,6 +265,23 @@ class EstadoHub(
         recargar()
     }
 
+    /** Pasa un mod a `Mods/Desactivados`, o lo trae de vuelta. */
+    fun alternarMod(m: ModInstalado) {
+        val (carpeta, _) = carpetaModsActual() ?: return
+        val nombre = m.manifiesto?.nombre ?: m.paquete.archivo.fileName.toString()
+        runCatching {
+            if (m.activo) {
+                Mods.desactivar(carpeta, m.paquete.archivo)
+                "$nombre quedó desactivado"
+            } else {
+                val apagado = Mods.activar(carpeta, m.paquete.archivo)
+                if (apagado == null) "$nombre quedó activado"
+                else "$nombre quedó activado y se desactivó la otra copia con el mismo id"
+            }
+        }.onSuccess { mensaje = it }.onFailure { mensaje = it.message }
+        recargar()
+    }
+
     fun abrirCarpetaMods() {
         val (carpeta, _) = carpetaModsActual() ?: return
         runCatching { java.nio.file.Files.createDirectories(carpeta) }

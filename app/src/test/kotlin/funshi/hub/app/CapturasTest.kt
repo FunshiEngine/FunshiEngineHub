@@ -108,6 +108,8 @@ class CapturasTest {
             ""","autor":"Mara","descripcion":"Plataformas con recorridos, esperas y pasajeros.","dependencias":[{"id":"Ana.Particulas","versionMin":"1.0.0"}]""")
         fmod(plataformas, "Leo.Exportador", "Exportador glTF", "2.1.0", "exportador.so", 650_000,
             ""","autor":"Leo","descripcion":"Exporta escenas a glTF 2.0 con materiales PBR."""")
+        fmod(mods.resolve("Desactivados"), "Ana.Niebla", "Niebla volumétrica", "0.5.0", "niebla.so", 290_000,
+            ""","autor":"Ana Ruiz","descripcion":"Niebla por capas con luz que la atraviesa."""")
         fmod(viejaDir.mods, "Mara.Camara", "Cámara cinemática", "0.9.0", "camara.so", 150_000,
             ""","autor":"Mara","descripcion":"Rieles y cortes de cámara para escenas."""")
 
@@ -187,7 +189,7 @@ class CapturasTest {
         estado.seccion = Seccion.WEB
         capturar("07-web") { HubApp(estado) }
         estado.seccion = Seccion.WORKSHOP
-        capturar("08-workshop", alto = 980) { HubApp(estado) }
+        capturar("08-workshop", alto = 1180) { HubApp(estado) }
         capturar("09-workshop-soltando", alto = 980) { HubApp(estado, inicioWorkshop = InicioWorkshop(arrastrando = true)) }
         capturar("10-workshop-quitar") { HubApp(estado, inicioWorkshop = InicioWorkshop(quitar = estado.mods.first { it.manifiesto?.id == "Leo.Sombras" })) }
         estado.elegirMods(estado.proyectos.first { it.nombre == "Plataformas 2D" })
@@ -195,6 +197,9 @@ class CapturasTest {
         estado.elegirMods(estado.proyectos.first { it.nombre == "Demo de luces" })
         capturar("14-workshop-proyecto-sin-mods") { HubApp(estado) }
         estado.elegirMods(null)
+        estado.alternarMod(estado.mods.first { it.manifiesto?.id == "Ana.Particulas" })
+        capturar("15-workshop-desactivado", alto = 1180) { HubApp(estado) }
+        estado.alternarMod(estado.mods.first { it.manifiesto?.id == "Ana.Particulas" })
         estado.activar("0.6.4")
         capturar("11-workshop-otra-version") { HubApp(estado) }
         estado.activar("local")

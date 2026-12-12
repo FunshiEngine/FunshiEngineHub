@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -144,12 +145,24 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
             if (proyecto == null) "esta versión" else "este proyecto",
         )
 
-        if (estado.mods.isNotEmpty()) {
+        val activos = estado.mods.filter { it.activo }
+        val apagados = estado.mods.filter { !it.activo }
+        if (activos.isNotEmpty()) {
             Tarjeta(Modifier.fillMaxWidth()) {
                 TituloBloque("Mods de $donde", Icons.Outlined.Extension)
-                estado.mods.forEachIndexed { i, m ->
+                activos.forEachIndexed { i, m ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    FilaMod(m) { aQuitar = m }
+                    FilaMod(m, { estado.alternarMod(m) }) { aQuitar = m }
+                }
+            }
+        }
+        if (apagados.isNotEmpty()) {
+            Tarjeta(Modifier.fillMaxWidth()) {
+                TituloBloque("Desactivados", Icons.Outlined.PauseCircleOutline)
+                TextoSecundario("Están guardados en la carpeta Desactivados y el motor no los carga.")
+                apagados.forEach { m ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    FilaMod(m, { estado.alternarMod(m) }) { aQuitar = m }
                 }
             }
         }
@@ -178,24 +191,30 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
     }
 }
 
-private fun resumen(mods: List<ModInstalado>, motor: String, proyecto: String?, deLaVersion: Int): String {
+private fun resumen(todos: List<ModInstalado>, motor: String, proyecto: String?, deLaVersion: Int): String {
+    val mods = todos.filter { it.activo }
+    val apagados = when (val n = todos.size - mods.size) {
+        0 -> ""
+        1 -> " 1 más está desactivado."
+        else -> " $n más están desactivados."
+    }
     val cierre = if (proyecto == null) {
-        "Los cambios se ven la próxima vez que abras FunshiEngine."
+        " Los cambios se ven la próxima vez que abras FunshiEngine."
     } else {
         when (deLaVersion) {
-            0 -> "Se cargan al abrir este proyecto."
-            1 -> "Se cargan al abrir este proyecto, junto con el mod de la versión."
-            else -> "Se cargan al abrir este proyecto, junto con los $deLaVersion mods de la versión."
+            0 -> ""
+            1 -> " Al abrir el proyecto también se carga el mod de la versión."
+            else -> " Al abrir el proyecto también se cargan los $deLaVersion mods de la versión."
         }
     }
     val inicio = if (proyecto == null) "Motor $motor" else "Proyecto $proyecto"
     if (mods.isEmpty()) {
-        return when {
-            proyecto == null -> "$inicio · sin mods. $cierre"
-            deLaVersion == 0 -> "$inicio · sin mods propios."
-            deLaVersion == 1 -> "$inicio · sin mods propios. Al abrirlo se carga el mod de la versión."
-            else -> "$inicio · sin mods propios. Al abrirlo se cargan los $deLaVersion mods de la versión."
+        val nada = when {
+            todos.isNotEmpty() -> "sin mods activos."
+            proyecto == null -> "sin mods."
+            else -> "sin mods propios."
         }
+        return "$inicio · $nada$apagados$cierre"
     }
     val cargan = mods.count { it.seCarga }
     val texto = if (mods.size == 1) "1 mod" else "${mods.size} mods"
@@ -205,7 +224,7 @@ private fun resumen(mods: List<ModInstalado>, motor: String, proyecto: String?, 
         1 -> "1 se carga y ${mods.size - 1} no"
         else -> "$cargan se cargan y ${mods.size - cargan} no"
     }
-    return "$inicio · $texto, $estado. $cierre"
+    return "$inicio · $texto, $estado.$apagados$cierre"
 }
 
 @Composable
@@ -249,10 +268,11 @@ private fun ChipAmbito(texto: String, cuenta: Int, elegido: Boolean, elegir: () 
 }
 
 @Composable
-private fun FilaMod(m: ModInstalado, quitar: () -> Unit) {
+private fun FilaMod(m: ModInstalado, alternar: () -> Unit, quitar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val man = m.manifiesto
     val (icono, color) = when {
+        !m.activo -> Icons.Outlined.PauseCircleOutline to cs.outline
         !m.seCarga -> Icons.Outlined.ErrorOutline to cs.error
         m.avisos.isNotEmpty() -> Icons.Outlined.WarningAmber to TemaHub.aviso
         else -> Icons.Outlined.CheckCircle to TemaHub.bien
@@ -264,7 +284,7 @@ private fun FilaMod(m: ModInstalado, quitar: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(man?.nombre ?: m.paquete.archivo.fileName.toString(), fontWeight = FontWeight.SemiBold)
                 if (man != null) Etiqueta(man.version)
-                if (!m.seCarga) Etiqueta("No se carga", cs.error)
+                if (m.activo && !m.seCarga) Etiqueta("No se carga", cs.error)
             }
             TextoSecundario(
                 buildString {
@@ -286,6 +306,11 @@ private fun FilaMod(m: ModInstalado, quitar: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = if (a.gravedad == GravedadAviso.ERROR) cs.error else TemaHub.aviso,
                 )
+            }
+        }
+        if (man != null) {
+            TextButton(onClick = alternar, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                Text(if (m.activo) "Desactivar" else "Activar")
             }
         }
         TextButton(onClick = quitar, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Quitar") }

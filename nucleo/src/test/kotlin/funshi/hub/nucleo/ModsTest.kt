@@ -166,4 +166,33 @@ class ModsTest {
         // Sin el proyecto, la versión sola no ve el choque.
         assertTrue(Mods.listar(version, "0.6.4", Plataforma.LINUX_X64).all { it.seCarga })
     }
+
+    @Test
+    fun desactivarYActivar() {
+        val mods = tmp.resolve("Mods")
+        val a = fmod("Ana.Particulas.fmod", manifiesto(version = "1.0.0"), carpeta = mods)
+        fmod("Bo.Usa.fmod", manifiesto(id = "Bo.Usa", extra = ""","dependencias":[{"id":"Ana.Particulas"}]"""), carpeta = mods)
+
+        val apagado = Mods.desactivar(mods, a)
+        assertEquals(mods.resolve("Desactivados/Ana.Particulas.fmod"), apagado)
+        val lista = Mods.listar(mods, "0.6.4", Plataforma.LINUX_X64).associateBy { it.manifiesto!!.id }
+        assertFalse(lista.getValue("Ana.Particulas").activo)
+        assertFalse(lista.getValue("Ana.Particulas").seCarga)
+        // El motor ya no la ve: el que depende de ella lo avisa.
+        assertEquals("Necesita Ana.Particulas, que no está en esta versión", lista.getValue("Bo.Usa").avisos.single().texto)
+        assertEquals(listOf("Bo.Usa.fmod"), Mods.paquetes(mods).map { it.name })
+
+        // Activar con otra copia del mismo id activa: se intercambian.
+        val nueva = fmod("nueva.fmod", manifiesto(version = "2.0.0"), carpeta = mods)
+        assertEquals(nueva.name, Mods.activar(mods, apagado)?.name)
+        assertEquals(setOf("Ana.Particulas.fmod", "Bo.Usa.fmod"), Mods.paquetes(mods).map { it.name }.toSet())
+        assertEquals("1.0.0", Mods.leerPaquete(mods.resolve("Ana.Particulas.fmod")).manifiesto?.version)
+        assertEquals(listOf("nueva.fmod"), Mods.paquetes(Mods.carpetaDesactivados(mods)).map { it.name })
+        assertTrue(Files.list(mods).use { s -> s.noneMatch { it.name.endsWith(".tmp") } })
+
+        // Quitar también borra desactivados; activar no toma archivos de afuera.
+        Mods.quitar(mods, mods.resolve("Desactivados/nueva.fmod"))
+        assertTrue(Mods.paquetes(Mods.carpetaDesactivados(mods)).isEmpty())
+        assertTrue(runCatching { Mods.activar(mods, mods.resolve("Bo.Usa.fmod")) }.isFailure)
+    }
 }
