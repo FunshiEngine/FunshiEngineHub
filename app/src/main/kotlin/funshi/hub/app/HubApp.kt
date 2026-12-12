@@ -24,8 +24,10 @@ import funshi.hub.app.estado.Seccion
 import funshi.hub.app.ui.DialogoInstalls
 import funshi.hub.app.ui.Navegacion
 import funshi.hub.app.ui.PantallaInstalls
+import funshi.hub.app.ui.PantallaLearn
 import funshi.hub.app.ui.PantallaMain
 import funshi.hub.app.ui.PantallaPendiente
+import funshi.hub.app.ui.PantallaWeb
 
 @Composable
 fun HubApp(estado: EstadoHub, dialogoInstalls: DialogoInstalls? = null) {
@@ -44,6 +46,8 @@ fun HubApp(estado: EstadoHub, dialogoInstalls: DialogoInstalls? = null) {
                     when (val s = estado.seccion) {
                         Seccion.MAIN -> PantallaMain(estado)
                         Seccion.INSTALLS -> PantallaInstalls(estado, dialogoInstalls)
+                        Seccion.LEARN -> PantallaLearn(estado)
+                        Seccion.WEB -> PantallaWeb(estado)
                         else -> PantallaPendiente(estado, s)
                     }
                 }

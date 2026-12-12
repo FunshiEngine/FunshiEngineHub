@@ -18,6 +18,7 @@ class RutasHub(val raiz: Path) {
     val descargas: Path get() = raiz.resolve("descargas")
     val logs: Path get() = raiz.resolve("logs")
     val catalogoCache: Path get() = raiz.resolve("catalogo.json")
+    val sitioCache: Path get() = raiz.resolve("sitio.xml")
 
     fun version(id: String): CarpetaVersion = CarpetaVersion(versiones.resolve(id))
 

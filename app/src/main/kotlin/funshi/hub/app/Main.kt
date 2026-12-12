@@ -23,6 +23,7 @@ fun main() = application {
             EstadoHub(RutasHub.resolver(), alcance).also {
                 it.recargar()
                 it.cargarCatalogo()
+                it.cargarSitio()
             }
         }
         TemaHub { HubApp(estado) }

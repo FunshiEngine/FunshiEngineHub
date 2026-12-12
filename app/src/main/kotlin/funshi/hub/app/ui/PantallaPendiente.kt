@@ -15,8 +15,6 @@ import funshi.hub.app.estado.Seccion
 @Composable
 fun PantallaPendiente(estado: EstadoHub, s: Seccion) {
     val (subtitulo, texto, enlace) = when (s) {
-        Seccion.LEARN -> Triple("Guias y documentacion", "Las guias de FunshiEngine van a aparecer aca. Mientras tanto estan en la web.", EstadoHub.DOCS)
-        Seccion.WEB -> Triple("Novedades de FunshiEngine", "Las novedades de la web van a aparecer aca.", EstadoHub.WEB)
         Seccion.WORKSHOP -> Triple("Mods, plantillas y assets", "El Workshop todavia no esta disponible.", null)
         Seccion.COMMUNITY -> Triple("Proyectos y gente de la comunidad", "Community todavia no esta disponible.", null)
         else -> Triple("", "", null)

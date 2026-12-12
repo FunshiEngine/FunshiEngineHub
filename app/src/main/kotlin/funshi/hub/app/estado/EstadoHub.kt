@@ -24,6 +24,8 @@ import funshi.hub.nucleo.Proyecto
 import funshi.hub.nucleo.Proyectos
 import funshi.hub.nucleo.ResolucionConflicto
 import funshi.hub.nucleo.RutasHub
+import funshi.hub.nucleo.SitioCargado
+import funshi.hub.nucleo.SitioRemoto
 import funshi.hub.nucleo.VersionInstalada
 import funshi.hub.nucleo.Versiones
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +75,9 @@ class EstadoHub(
         private set
     var catalogo by mutableStateOf<CatalogoCargado?>(null)
         private set
+    /** Guias y proyectos de la web, para Learn y Web. */
+    var sitio by mutableStateOf<SitioCargado?>(null)
+        private set
     var dependencias by mutableStateOf<List<Dependencia>>(emptyList())
         private set
     var proyectos by mutableStateOf<List<Proyecto>>(emptyList())
@@ -109,6 +114,16 @@ class EstadoHub(
             val c = withContext(io) { CatalogoRemoto(rutas, fuente).cargar(versionesStore.config().catalogo.ifBlank { CatalogoRemoto.URL_POR_DEFECTO }) }
             ponerCatalogo(c)
         }
+    }
+
+    fun cargarSitio() {
+        alcance.launch {
+            sitio = withContext(io) { SitioRemoto(rutas, fuente).cargar() }
+        }
+    }
+
+    fun ponerSitio(s: SitioCargado) {
+        sitio = s
     }
 
     fun ponerCatalogo(c: CatalogoCargado) {

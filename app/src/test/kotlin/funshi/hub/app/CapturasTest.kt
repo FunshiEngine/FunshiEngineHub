@@ -20,7 +20,9 @@ import funshi.hub.nucleo.OrigenCatalogo
 import funshi.hub.nucleo.Paquete
 import funshi.hub.nucleo.PiezaInstalada
 import funshi.hub.nucleo.Plataforma
+import funshi.hub.nucleo.Rss
 import funshi.hub.nucleo.RutasHub
+import funshi.hub.nucleo.SitioCargado
 import funshi.hub.nucleo.VersionInstalada
 import funshi.hub.nucleo.Versiones
 import kotlinx.coroutines.CoroutineScope
@@ -100,6 +102,8 @@ class CapturasTest {
             Fuente { error("sin red") }, buscarJdk = { Path.of("/usr/lib/jvm/temurin-17-jdk") }, io = Dispatchers.Unconfined,
         )
         estado.ponerCatalogo(CatalogoCargado(catalogo, OrigenCatalogo.RED))
+        val rss = javaClass.getResource("/sitio-rss.xml")!!.readText()
+        estado.ponerSitio(SitioCargado(Rss.leer(rss), OrigenCatalogo.RED))
         return estado
     }
 
@@ -129,6 +133,10 @@ class CapturasTest {
         capturar("05-traer-datos") { HubApp(estado, DialogoInstalls.Migrar("0.6.31")) }
         estado.seccion = Seccion.LEARN
         capturar("06-learn") { HubApp(estado) }
+        estado.seccion = Seccion.WEB
+        capturar("07-web") { HubApp(estado) }
+        estado.seccion = Seccion.WORKSHOP
+        capturar("08-workshop") { HubApp(estado) }
     }
 
     @Test
@@ -141,5 +149,8 @@ class CapturasTest {
         capturar("00-sin-versiones") { HubApp(estado) }
         estado.seccion = Seccion.INSTALLS
         capturar("00-installs-sin-catalogo") { HubApp(estado) }
+        estado.ponerSitio(SitioCargado(emptyList(), OrigenCatalogo.NINGUNO, "sin red"))
+        estado.seccion = Seccion.LEARN
+        capturar("00-learn-sin-red") { HubApp(estado) }
     }
 }
