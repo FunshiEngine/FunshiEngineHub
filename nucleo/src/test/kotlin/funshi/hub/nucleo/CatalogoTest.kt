@@ -61,3 +61,29 @@ class CatalogoTest {
         assertTrue(p.any { "9.9.9" in it })
     }
 }
+
+class CatalogoRemotoTest {
+    @org.junit.jupiter.api.io.TempDir lateinit var tmp: java.nio.file.Path
+
+    @Test
+    fun usaLaCopiaGuardadaSinRed() {
+        val rutas = RutasHub(tmp)
+        val url = "https://x/catalogo.json"
+        val bueno = """{"esquema":1,"motores":[{"version":"0.6.31"}]}"""
+        val f = FuenteMemoria(mutableMapOf(url to bueno.toByteArray()))
+        val primero = CatalogoRemoto(rutas, f).cargar(url)
+        assertEquals(OrigenCatalogo.RED, primero.origen)
+        f.archivos.clear()
+        val segundo = CatalogoRemoto(rutas, f).cargar(url)
+        assertEquals(OrigenCatalogo.CACHE, segundo.origen)
+        assertEquals("0.6.31", segundo.catalogo!!.motores.single().version)
+        assertTrue(segundo.error.isNotEmpty())
+    }
+
+    @Test
+    fun sinRedNiCopia() {
+        val r = CatalogoRemoto(RutasHub(tmp), FuenteMemoria()).cargar("https://x/c.json")
+        assertEquals(OrigenCatalogo.NINGUNO, r.origen)
+        assertEquals(null, r.catalogo)
+    }
+}

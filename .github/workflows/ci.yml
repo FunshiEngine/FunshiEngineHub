@@ -1,0 +1,84 @@
+name: CI
+
+# En cada push a main y en cada pull request, en Linux y Windows:
+#   - app: pruebas del nucleo y de la interfaz; en Linux deja las capturas
+#     de pantalla como artefacto.
+#   - lanzador: compila FunshiEngine, FunshiCLI y FunshiMCP y corre sus pruebas.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (${{ matrix.nombre }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Linux x64
+            os: ubuntu-latest
+          - nombre: Windows x64
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Pruebas
+        shell: bash
+        run: ./gradlew --no-daemon --continue test
+
+      - name: Capturas de la interfaz
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: app/build/capturas/
+          if-no-files-found: ignore
+
+      - name: Informes de pruebas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes-pruebas-${{ runner.os }}
+          path: '*/build/reports/tests/test/'
+          if-no-files-found: ignore
+
+  lanzador:
+    name: Lanzador (${{ matrix.nombre }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Linux x64
+            os: ubuntu-latest
+          - nombre: Windows x64
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar
+        run: cmake -S lanzador -B build-lanzador -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build-lanzador --config Release --parallel
+
+      - name: Pruebas
+        run: ctest --test-dir build-lanzador -C Release --output-on-failure

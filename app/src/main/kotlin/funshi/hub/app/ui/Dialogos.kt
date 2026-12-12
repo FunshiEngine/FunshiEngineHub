@@ -1,0 +1,324 @@
+package funshi.hub.app.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import funshi.hub.app.estado.EstadoHub
+import funshi.hub.nucleo.Herramienta
+import funshi.hub.nucleo.Migracion
+import funshi.hub.nucleo.ParteDatos
+import funshi.hub.nucleo.ResolucionConflicto
+import java.nio.file.Path
+import javax.swing.JFileChooser
+
+private val descripcionApp = mapOf(
+    Herramienta.AI to "Asistente y generacion de assets con IA",
+    Herramienta.MCP to "Servidor MCP para usar el motor desde agentes",
+    Herramienta.CLI to "Compilar y exportar proyectos desde la terminal",
+    Herramienta.ASSETS to "Generador de texturas, sonidos y mallas",
+)
+
+/** Selector simple: un boton con el valor y un menu con las opciones. */
+@Composable
+private fun <T> Selector(etiqueta: String, opciones: List<T>, elegido: T, texto: (T) -> String, elegir: (T) -> Unit) {
+    var abierto by remember { mutableStateOf(false) }
+    Column {
+        Text(etiqueta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box {
+            OutlinedButton(onClick = { abierto = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(texto(elegido), Modifier.weight(1f))
+                Text("▾")
+            }
+            DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+                for (o in opciones) DropdownMenuItem(text = { Text(texto(o)) }, onClick = { abierto = false; elegir(o) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaMarcable(marcado: Boolean, alCambiar: (Boolean) -> Unit, titulo: String, detalle: String? = null, habilitado: Boolean = true) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = habilitado) { alCambiar(!marcado) }.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = marcado, onCheckedChange = alCambiar, enabled = habilitado)
+        Column(Modifier.weight(1f)) {
+            Text(titulo, fontWeight = FontWeight.Medium)
+            if (detalle != null) Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
+    val catalogo = estado.catalogoActual ?: run { LaunchedEffect(Unit) { cerrar() }; return }
+    val motores = catalogo.motoresPara(estado.plataforma)
+    if (motores.isEmpty()) {
+        AlertDialog(
+            onDismissRequest = cerrar,
+            confirmButton = { TextButton(onClick = cerrar) { Text("Cerrar") } },
+            title = { Text("Agregar version") },
+            text = { Text("El catalogo no tiene motores para ${estado.plataforma.clave}.") },
+        )
+        return
+    }
+    var motor by remember { mutableStateOf(motores.first()) }
+    var nombre by remember { mutableStateOf("") }
+    val apps = remember { mutableStateListOf(Herramienta.AI, Herramienta.MCP, Herramienta.CLI) }
+    val origenes = listOf<String?>(null) + estado.versiones.map { it.id }
+    var traerDe by remember { mutableStateOf(estado.versiones.firstOrNull()?.id) }
+
+    AlertDialog(
+        onDismissRequest = cerrar,
+        modifier = Modifier.widthIn(min = 560.dp),
+        title = { Text("Agregar version") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Selector("Motor", motores, motor, { m -> "FunshiEngine ${m.version}" + if (m.canal != "estable") " (${m.canal})" else "" }) { motor = it }
+                if (motor.notas.isNotBlank()) Text(motor.notas, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = nombre,
+                    onValueChange = { nombre = it },
+                    label = { Text("Nombre (opcional)") },
+                    placeholder = { Text(motor.version) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Column {
+                    Text("Apps", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    for (h in Herramienta.apps) {
+                        val app = catalogo.appPara(motor, h, estado.plataforma)
+                        FilaMarcable(
+                            marcado = h in apps && app != null,
+                            alCambiar = { if (it) apps.add(h) else apps.remove(h) },
+                            titulo = h.nombre + (app?.let { " ${it.version}" } ?: ""),
+                            detalle = if (app == null) "No esta en el catalogo para esta plataforma" else descripcionApp[h],
+                            habilitado = app != null,
+                        )
+                    }
+                }
+                if (estado.versiones.isNotEmpty()) {
+                    Selector("Traer proyectos y configuraciones de", origenes, traerDe, { it?.let { id -> "La version $id" } ?: "Ninguna, empezar vacia" }) { traerDe = it }
+                    Text(
+                        "Se copian; la version de origen queda igual.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                estado.instalar(motor, apps.toSet(), nombre, traerDe)
+                cerrar()
+            }) { Text("Instalar") }
+        },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+fun DialogoApps(estado: EstadoHub, id: String, cerrar: () -> Unit) {
+    val v = estado.versiones.firstOrNull { it.id == id } ?: run { LaunchedEffect(Unit) { cerrar() }; return }
+    val catalogo = estado.catalogoActual
+    val motor = catalogo?.motor(v.motor.version)
+    AlertDialog(
+        onDismissRequest = cerrar,
+        modifier = Modifier.widthIn(min = 560.dp),
+        title = { Text("Apps de ${v.nombre}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Herramienta.apps.forEachIndexed { i, h ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    val instalada = v.apps[h.clave]?.version
+                    val disponible = catalogo?.let { c -> if (motor != null) c.appPara(motor, h, estado.plataforma) else c.ultimaApp(h, estado.plataforma) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(h.nombre, fontWeight = FontWeight.Medium)
+                            Text(
+                                when {
+                                    instalada != null && disponible != null && disponible.version != instalada -> "Instalada $instalada · hay ${disponible.version}"
+                                    instalada != null -> "Instalada $instalada"
+                                    disponible != null -> "Disponible ${disponible.version}"
+                                    else -> "No esta en el catalogo"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (instalada != null) TextButton(onClick = { estado.quitarApp(id, h); cerrar() }) { Text("Quitar") }
+                        if (disponible != null && disponible.version != instalada) {
+                            TextButton(onClick = { estado.ponerApp(id, h); cerrar() }) { Text(if (instalada == null) "Instalar" else "Cambiar") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = cerrar) { Text("Listo") } },
+    )
+}
+
+@Composable
+fun DialogoEditar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
+    val v = estado.versiones.firstOrNull { it.id == id } ?: run { LaunchedEffect(Unit) { cerrar() }; return }
+    var nombre by remember { mutableStateOf(v.nombre) }
+    AlertDialog(
+        onDismissRequest = cerrar,
+        title = { Text("Editar version") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Motor ${v.motor.version} · carpeta ${v.id}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { Button(onClick = { estado.renombrar(id, nombre); cerrar() }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+fun DialogoMigrar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
+    val otras = estado.versiones.filter { it.id != id }
+    if (otras.isEmpty()) { LaunchedEffect(Unit) { cerrar() }; return }
+    var desde by remember { mutableStateOf(otras.first().id) }
+    val previa = remember(desde) { runCatching { estado.previaMigracion(desde, id) }.getOrNull() }
+    val partes = remember { mutableStateListOf<ParteDatos>().apply { addAll(Migracion.PARTES.filter { it.porDefecto }) } }
+    var resolucion by remember { mutableStateOf(ResolucionConflicto.SALTEAR) }
+
+    AlertDialog(
+        onDismissRequest = cerrar,
+        modifier = Modifier.widthIn(min = 560.dp),
+        title = { Text("Traer datos a $id") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Selector("Desde", otras.map { it.id }, desde, { "La version $it" }) { desde = it }
+                Column {
+                    for ((parte, bytes) in previa?.partes.orEmpty()) {
+                        FilaMarcable(
+                            marcado = parte in partes,
+                            alCambiar = { if (it) partes.add(parte) else partes.remove(parte) },
+                            titulo = parte.titulo,
+                            detalle = if (bytes == 0L) "Vacio" else EstadoHub.megas(bytes),
+                            habilitado = bytes > 0,
+                        )
+                    }
+                }
+                val conflictos = previa?.conflictos.orEmpty()
+                if (conflictos.isNotEmpty()) {
+                    Text("Ya estan en $id: ${conflictos.joinToString()}", fontWeight = FontWeight.Medium)
+                    for ((r, texto) in listOf(
+                        ResolucionConflicto.SALTEAR to "Dejar los de $id como estan",
+                        ResolucionConflicto.RENOMBRAR to "Copiarlos con otro nombre",
+                        ResolucionConflicto.REEMPLAZAR to "Reemplazarlos por los de $desde",
+                    )) {
+                        Row(Modifier.fillMaxWidth().clickable { resolucion = r }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = resolucion == r, onClick = { resolucion = r })
+                            Text(texto)
+                        }
+                    }
+                }
+                Text("Se copian; la version $desde queda igual.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            Button(onClick = { estado.migrar(desde, id, partes.toList(), resolucion); cerrar() }, enabled = partes.isNotEmpty()) { Text("Traer datos") }
+        },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+fun DialogoEliminar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
+    val v = estado.versiones.firstOrNull { it.id == id } ?: run { LaunchedEffect(Unit) { cerrar() }; return }
+    val proyectos = remember(id) { funshi.hub.nucleo.Proyectos.listar(estado.rutas.version(id).proyectos).size }
+    AlertDialog(
+        onDismissRequest = cerrar,
+        title = { Text("Eliminar ${v.nombre}") },
+        text = {
+            Text(
+                "Se borra el motor, sus apps y su carpeta de datos" +
+                    (if (proyectos > 0) ", con sus $proyectos proyectos" else "") +
+                    ". Esto no se puede deshacer. Si queres conservar los proyectos, traelos antes a otra version.",
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { estado.eliminar(id); cerrar() },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            ) { Text("Eliminar") }
+        },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+fun DialogoImportar(estado: EstadoHub, cerrar: () -> Unit) {
+    var carpeta by remember { mutableStateOf<Path?>(null) }
+    var version by remember { mutableStateOf("") }
+    var nombre by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = cerrar,
+        modifier = Modifier.widthIn(min = 560.dp),
+        title = { Text("Importar una carpeta con el motor") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Elegi la carpeta donde esta ${estado.plataforma.ejecutable("FunshiEngineGL")}, por ejemplo la de una instalacion anterior o un build propio. Se copia y la original queda igual.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(carpeta?.toString() ?: "Ninguna carpeta elegida", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = {
+                        val selector = JFileChooser().apply { fileSelectionMode = JFileChooser.DIRECTORIES_ONLY }
+                        if (selector.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) carpeta = selector.selectedFile.toPath()
+                    }) { Text("Elegir") }
+                }
+                OutlinedTextField(version, { version = it }, label = { Text("Version del motor") }, placeholder = { Text("0.6.31") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val c = carpeta ?: return@Button
+                estado.importarMotor(c, version.trim(), nombre.trim().ifEmpty { version.trim() })
+                cerrar()
+            }, enabled = carpeta != null && version.isNotBlank()) { Text("Importar") }
+        },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
+}
