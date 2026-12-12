@@ -36,11 +36,11 @@ class VersionesTest {
         val env = mapOf("LOCALAPPDATA" to "C:\\Users\\i\\AppData\\Local")
         assertTrue(RutasHub.resolver(env::get, Plataforma.WINDOWS_X64, "/x").raiz.toString().endsWith("FunshiHub"))
         val linux = RutasHub.resolver(mapOf<String, String>()::get, Plataforma.LINUX_X64, "/home/i")
-        assertEquals(Path.of("/home/i/.local/share/FunshiHub"), linux.raiz)
+        assertEquals(Path.of("/home/i/.local/share/FunshiHub").toAbsolutePath().normalize(), linux.raiz)
         val xdg = RutasHub.resolver(mapOf("XDG_DATA_HOME" to "/datos")::get, Plataforma.LINUX_X64, "/home/i")
-        assertEquals(Path.of("/datos/FunshiHub"), xdg.raiz)
+        assertEquals(Path.of("/datos/FunshiHub").toAbsolutePath().normalize(), xdg.raiz)
         val forzado = RutasHub.resolver(mapOf("FUNSHI_HUB_HOME" to "/otro", "XDG_DATA_HOME" to "/datos")::get, Plataforma.LINUX_X64, "/h")
-        assertEquals(Path.of("/otro"), forzado.raiz)
+        assertEquals(Path.of("/otro").toAbsolutePath().normalize(), forzado.raiz)
     }
 
     @Test

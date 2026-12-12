@@ -109,7 +109,7 @@ class InstaladorTest {
         assertFalse("FUNSHI_DATA_DIR" in env)
         assertEquals("/bin", env["PATH"])
         assertEquals(
-            listOf(c.motor.resolve("FunshiEngineGL").toString(), "--abrir", "/p/a.fnep"),
+            listOf(c.motor.resolve("FunshiEngineGL").toString(), "--abrir", Path.of("/p/a.fnep").toString()),
             Lanzamiento.comando(c, Herramienta.MOTOR, Plataforma.LINUX_X64, Lanzamiento.argsAbrir(Path.of("/p/a.fnep"))),
         )
     }
