@@ -16,6 +16,7 @@ import funshi.hub.nucleo.Instalador
 import funshi.hub.nucleo.Jdk
 import funshi.hub.nucleo.Lanzamiento
 import funshi.hub.nucleo.Migracion
+import funshi.hub.nucleo.AmbitoMod
 import funshi.hub.nucleo.ModInstalado
 import funshi.hub.nucleo.Mods
 import funshi.hub.nucleo.MotorCatalogo
@@ -84,8 +85,14 @@ class EstadoHub(
         private set
     var proyectos by mutableStateOf<List<Proyecto>>(emptyList())
         private set
-    /** Mods de la version activa, con lo que el motor haria con cada uno. */
+    /** Mods de la version activa o del proyecto elegido, con lo que el motor haria con cada uno. */
     var mods by mutableStateOf<List<ModInstalado>>(emptyList())
+        private set
+    /** Proyecto cuyos mods muestra el Workshop; null son los de la version. */
+    var proyectoMods by mutableStateOf<Proyecto?>(null)
+        private set
+    /** Cuantos `.fmod` tiene la version y cada proyecto, para los selectores. */
+    var cuentaMods by mutableStateOf<Map<Path?, Int>>(emptyMap())
         private set
     var jdk by mutableStateOf<Path?>(null)
         private set
@@ -114,11 +121,26 @@ class EstadoHub(
             dependencias = emptyList()
             proyectos = emptyList()
             mods = emptyList()
+            proyectoMods = null
+            cuentaMods = emptyMap()
         } else {
             val carpeta = rutas.version(v.id)
             dependencias = Dependencias.revisar(v, carpeta, catalogoActual, plataforma, jdk)
             proyectos = Proyectos.listar(carpeta.proyectos)
-            mods = Mods.listar(carpeta.mods, v.motor.version, plataforma)
+            val elegido = proyectoMods?.let { sel -> proyectos.firstOrNull { it.carpeta == sel.carpeta } }
+            proyectoMods = elegido
+            mods = if (elegido == null) {
+                Mods.listar(carpeta.mods, v.motor.version, plataforma)
+            } else {
+                Mods.listar(
+                    listOf(carpeta.mods to AmbitoMod.VERSION, Mods.carpetaProyecto(elegido.carpeta) to AmbitoMod.PROYECTO),
+                    v.motor.version, plataforma,
+                ).filter { it.ambito == AmbitoMod.PROYECTO }
+            }
+            cuentaMods = buildMap {
+                put(null, Mods.paquetes(carpeta.mods).size)
+                for (p in proyectos) put(p.carpeta, Mods.paquetes(Mods.carpetaProyecto(p.carpeta)).size)
+            }
         }
     }
 
@@ -206,33 +228,45 @@ class EstadoHub(
             }
         }
 
-    /** Copia los `.fmod` a la carpeta Mods de la version activa. */
+    /** Elige de donde son los mods del Workshop: la version (null) o un proyecto. */
+    fun elegirMods(proyecto: Proyecto?) {
+        proyectoMods = proyecto
+        recargar()
+    }
+
+    /** Carpeta Mods que muestra el Workshop y su nombre para los mensajes. */
+    fun carpetaModsActual(): Pair<Path, String>? {
+        val v = versionActiva ?: return null
+        val p = proyectoMods
+        return if (p == null) rutas.version(v.id).mods to v.nombre else Mods.carpetaProyecto(p.carpeta) to p.nombre
+    }
+
+    /** Copia los `.fmod` a la carpeta Mods de la version activa o del proyecto elegido. */
     fun agregarMods(archivos: List<Path>) {
-        val v = versionActiva ?: return
+        val (carpeta, donde) = carpetaModsActual() ?: return
         if (archivos.isEmpty()) return
         alcance.launch {
             val resultados = withContext(io) {
                 archivos.map { a ->
-                    runCatching { Mods.agregar(rutas.version(v.id).mods, a) }
+                    runCatching { Mods.agregar(carpeta, a) }
                         .getOrElse { Mods.ResultadoAgregar.Rechazado(a, it.message ?: "no se pudo copiar") }
                 }
             }
-            mensaje = resumenAgregados(resultados, v.nombre)
+            mensaje = resumenAgregados(resultados, donde)
             recargar()
         }
     }
 
     fun quitarMod(m: ModInstalado) {
-        val v = versionActiva ?: return
-        runCatching { Mods.quitar(rutas.version(v.id).mods, m.paquete.archivo) }
-            .onSuccess { mensaje = "Se quitó ${m.manifiesto?.nombre ?: m.paquete.archivo.fileName} de ${v.nombre}" }
+        val (carpeta, donde) = carpetaModsActual() ?: return
+        runCatching { Mods.quitar(carpeta, m.paquete.archivo) }
+            .onSuccess { mensaje = "Se quitó ${m.manifiesto?.nombre ?: m.paquete.archivo.fileName} de $donde" }
             .onFailure { mensaje = it.message }
         recargar()
     }
 
     fun abrirCarpetaMods() {
-        val v = versionActiva ?: return
-        val carpeta = rutas.version(v.id).mods
+        val (carpeta, _) = carpetaModsActual() ?: return
         runCatching { java.nio.file.Files.createDirectories(carpeta) }
         abrirCarpeta(carpeta)
     }

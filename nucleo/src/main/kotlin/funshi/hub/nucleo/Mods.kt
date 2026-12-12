@@ -190,14 +190,18 @@ enum class GravedadAviso { ERROR, AVISO }
 data class AvisoMod(val gravedad: GravedadAviso, val texto: String)
 
 /** Un mod de una versión, con lo que el motor haría con él al arrancar. */
-data class ModInstalado(val paquete: PaqueteMod, val avisos: List<AvisoMod>) {
+/** Dónde está un mod: la carpeta Mods de la versión o la de un proyecto. */
+enum class AmbitoMod { VERSION, PROYECTO }
+
+data class ModInstalado(val paquete: PaqueteMod, val avisos: List<AvisoMod>, val ambito: AmbitoMod = AmbitoMod.VERSION) {
     val manifiesto: ManifiestoMod? get() = paquete.manifiesto
     val seCarga: Boolean get() = avisos.none { it.gravedad == GravedadAviso.ERROR }
 }
 
 /**
- * Mods globales de una versión: los `.fmod` de `<FUNSHI_HOME>/FunshiEngine-DATA/Mods`.
- * El motor recorre esa carpeta (sin subcarpetas) al abrir el editor; como cada
+ * Mods de una versión: los `.fmod` de `<FUNSHI_HOME>/FunshiEngine-DATA/Mods`, y
+ * los de cada proyecto en `<proyecto>/Mods`. El motor recorre la de la versión
+ * y la del proyecto abierto (sin subcarpetas) al abrir el editor; como cada
  * versión tiene su propio `FUNSHI_HOME`, cada versión tiene sus mods.
  */
 object Mods {
@@ -255,23 +259,37 @@ object Mods {
     }
 
     /**
-     * Lista los mods de [carpeta] y repite las comprobaciones del motor:
+     * Lista los mods de la versión y repite las comprobaciones del motor:
      * manifiesto, binario para el sistema, id repetido, versión del motor,
-     * conflictos y dependencias. Las dependencias pueden venir de los mods de
-     * un proyecto, así que una que falta es un aviso, no un error.
+     * conflictos y dependencias. Sin un proyecto, una dependencia que falta es
+     * un aviso: puede venir de los mods del proyecto que se abra.
      */
-    fun listar(carpeta: Path, versionMotor: String, plataforma: Plataforma): List<ModInstalado> {
-        val leidos = paquetes(carpeta).map { leerPaquete(it) }
+    fun listar(carpeta: Path, versionMotor: String, plataforma: Plataforma): List<ModInstalado> =
+        listar(listOf(carpeta to AmbitoMod.VERSION), versionMotor, plataforma)
+
+    /**
+     * Lista los mods de varias carpetas como las ve el motor al abrir un
+     * proyecto: la de la versión y la del proyecto se revisan juntas.
+     */
+    fun listar(carpetas: List<Pair<Path, AmbitoMod>>, versionMotor: String, plataforma: Plataforma): List<ModInstalado> {
+        val leidos = carpetas.flatMap { (c, ambito) -> paquetes(c).map { leerPaquete(it) to ambito } }
+        val conProyecto = carpetas.any { it.second == AmbitoMod.PROYECTO }
         val motor = VersionMod.leer(versionMotor)
-        val porId = leidos.mapNotNull { it.manifiesto }.groupingBy { it.id }.eachCount()
-        val presentes = leidos.mapNotNull { it.manifiesto }.associateBy { it.id }
+        val porId = leidos.mapNotNull { (p, a) -> p.manifiesto?.let { it.id to a } }.groupBy({ it.first }, { it.second })
+        val presentes = leidos.mapNotNull { it.first.manifiesto }.associateBy { it.id }
         val extension = extensionBinario(plataforma)
 
-        return leidos.map { p ->
-            val m = p.manifiesto ?: return@map ModInstalado(p, listOf(AvisoMod(GravedadAviso.ERROR, "Manifiesto inválido: " + (p.error ?: "no se pudo leer"))))
+        val primera = leidos.map { (p, ambito) ->
+            val m = p.manifiesto
+                ?: return@map ModInstalado(p, listOf(AvisoMod(GravedadAviso.ERROR, "Manifiesto inválido: " + (p.error ?: "no se pudo leer"))), ambito)
             val avisos = mutableListOf<AvisoMod>()
-            if ((porId[m.id] ?: 0) > 1) {
-                avisos += AvisoMod(GravedadAviso.ERROR, "Hay otro archivo con el id ${m.id}; el motor no carga ninguno de los dos")
+            val mismos = porId[m.id].orEmpty()
+            if (mismos.size > 1) {
+                avisos += AvisoMod(
+                    GravedadAviso.ERROR,
+                    if (mismos.distinct().size > 1) "La versión y el proyecto tienen un mod con el id ${m.id}; el motor no carga ninguno"
+                    else "Hay otro archivo con el id ${m.id}; el motor no carga ninguno de los dos",
+                )
             }
             when {
                 p.binario == null -> avisos += AvisoMod(GravedadAviso.ERROR, "No trae el binario '${m.puntoEntrada}'")
@@ -298,7 +316,12 @@ object Mods {
             for (d in m.dependencias) {
                 val otro = presentes[d.id]
                 if (otro == null) {
-                    if (d.requerida) avisos += AvisoMod(GravedadAviso.AVISO, "Necesita ${d.id}, que no está en esta versión")
+                    if (!d.requerida) continue
+                    avisos += if (conProyecto) {
+                        AvisoMod(GravedadAviso.ERROR, "Necesita ${d.id}, que no está ni en la versión ni en el proyecto")
+                    } else {
+                        AvisoMod(GravedadAviso.AVISO, "Necesita ${d.id}, que no está en esta versión")
+                    }
                     continue
                 }
                 val min = VersionMod.leer(d.versionMin)
@@ -307,7 +330,22 @@ object Mods {
                     avisos += AvisoMod(GravedadAviso.ERROR, "Necesita ${d.id} ${d.versionMin} o más nueva y hay ${otro.version}")
                 }
             }
-            ModInstalado(p, avisos)
+            ModInstalado(p, avisos, ambito)
+        }
+
+        // Como el motor: si una dependencia requerida no se carga, el que la pide tampoco.
+        var lista = primera
+        while (true) {
+            val noCargan = lista.filter { !it.seCarga }.mapNotNull { it.manifiesto?.id }.toSet()
+            var cambio = false
+            lista = lista.map { mod ->
+                val m = mod.manifiesto
+                if (m == null || !mod.seCarga) return@map mod
+                val caida = m.dependencias.firstOrNull { it.requerida && it.id in noCargan } ?: return@map mod
+                cambio = true
+                mod.copy(avisos = mod.avisos + AvisoMod(GravedadAviso.ERROR, "Necesita ${caida.id}, que no se carga"))
+            }
+            if (!cambio) return lista
         }
     }
 
@@ -350,6 +388,9 @@ object Mods {
     /** `Autor.Nombre.fmod`, con los caracteres que el motor usa para la caché. */
     fun nombreArchivo(m: ManifiestoMod): String =
         m.id.replace(Regex("[^0-9A-Za-z._-]"), "_") + "." + EXTENSION
+
+    /** `<proyecto>/Mods`, la carpeta que el motor lee con el proyecto abierto. */
+    fun carpetaProyecto(proyecto: Path): Path = proyecto.resolve("Mods")
 
     fun quitar(carpeta: Path, archivo: Path) {
         val dentro = archivo.toAbsolutePath().normalize()

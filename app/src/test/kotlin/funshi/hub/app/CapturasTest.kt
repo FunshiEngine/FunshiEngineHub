@@ -103,6 +103,11 @@ class CapturasTest {
             ""","autor":"Leo","descripcion":"Exporta escenas a glTF 2.0 con materiales PBR."""")
         fmod(mods, "Leo.Sombras", "Sombras suaves", "1.0.0", "sombras.so", 210_000,
             ""","autor":"Leo","versionMotor":">=0.5.0 <0.6.0"""")
+        val plataformas = rutas.version("0.6.31").proyectos.resolve("Plataformas 2D/Mods")
+        fmod(plataformas, "Mara.Plataformas", "Plataformas móviles", "1.4.0", "plataformas.so", 260_000,
+            ""","autor":"Mara","descripcion":"Plataformas con recorridos, esperas y pasajeros.","dependencias":[{"id":"Ana.Particulas","versionMin":"1.0.0"}]""")
+        fmod(plataformas, "Leo.Exportador", "Exportador glTF", "2.1.0", "exportador.so", 650_000,
+            ""","autor":"Leo","descripcion":"Exporta escenas a glTF 2.0 con materiales PBR."""")
         fmod(viejaDir.mods, "Mara.Camara", "Cámara cinemática", "0.9.0", "camara.so", 150_000,
             ""","autor":"Mara","descripcion":"Rieles y cortes de cámara para escenas."""")
 
@@ -185,6 +190,11 @@ class CapturasTest {
         capturar("08-workshop", alto = 980) { HubApp(estado) }
         capturar("09-workshop-soltando", alto = 980) { HubApp(estado, inicioWorkshop = InicioWorkshop(arrastrando = true)) }
         capturar("10-workshop-quitar") { HubApp(estado, inicioWorkshop = InicioWorkshop(quitar = estado.mods.first { it.manifiesto?.id == "Leo.Sombras" })) }
+        estado.elegirMods(estado.proyectos.first { it.nombre == "Plataformas 2D" })
+        capturar("13-workshop-proyecto") { HubApp(estado) }
+        estado.elegirMods(estado.proyectos.first { it.nombre == "Demo de luces" })
+        capturar("14-workshop-proyecto-sin-mods") { HubApp(estado) }
+        estado.elegirMods(null)
         estado.activar("0.6.4")
         capturar("11-workshop-otra-version") { HubApp(estado) }
         estado.activar("local")

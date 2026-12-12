@@ -142,4 +142,28 @@ class ModsTest {
         assertFalse(Files.exists(a))
         assertTrue(Files.exists(afuera))
     }
+
+    @Test
+    fun proyectoSeRevisaJuntoConLaVersion() {
+        val version = tmp.resolve("Mods")
+        val proyecto = Mods.carpetaProyecto(tmp.resolve("Proyects/Juego"))
+        fmod("a.fmod", manifiesto(id = "Ana.Ruido"), carpeta = version)
+        fmod("b.fmod", manifiesto(id = "Ana.Copia"), carpeta = version)
+        fmod("c.fmod", manifiesto(id = "Bo.Usa", extra = ""","dependencias":[{"id":"Ana.Ruido"}]"""), carpeta = proyecto)
+        fmod("d.fmod", manifiesto(id = "Ana.Copia"), carpeta = proyecto)
+        fmod("e.fmod", manifiesto(id = "Bo.Falta", extra = ""","dependencias":[{"id":"Ana.Nada"}]"""), carpeta = proyecto)
+        fmod("f.fmod", manifiesto(id = "Bo.Cadena", extra = ""","dependencias":[{"id":"Bo.Falta"}]"""), carpeta = proyecto)
+
+        val todos = Mods.listar(
+            listOf(version to AmbitoMod.VERSION, proyecto to AmbitoMod.PROYECTO), "0.6.4", Plataforma.LINUX_X64,
+        ).associateBy { it.manifiesto!!.id + "@" + it.ambito }
+        assertTrue(todos.getValue("Bo.Usa@PROYECTO").seCarga)
+        assertTrue("La versión y el proyecto" in todos.getValue("Ana.Copia@PROYECTO").avisos.single().texto)
+        assertFalse(todos.getValue("Ana.Copia@VERSION").seCarga)
+        assertFalse(todos.getValue("Bo.Falta@PROYECTO").seCarga)
+        assertEquals("Necesita Bo.Falta, que no se carga", todos.getValue("Bo.Cadena@PROYECTO").avisos.last().texto)
+
+        // Sin el proyecto, la versión sola no ve el choque.
+        assertTrue(Mods.listar(version, "0.6.4", Plataforma.LINUX_X64).all { it.seCarga })
+    }
 }

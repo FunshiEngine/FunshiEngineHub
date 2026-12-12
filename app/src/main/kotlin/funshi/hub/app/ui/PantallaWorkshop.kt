@@ -7,6 +7,8 @@ import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Extension
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,14 +63,14 @@ import java.net.URI
 import java.nio.file.Path
 
 /**
- * Workshop: los mods de la version elegida. Cada version tiene su carpeta
- * Mods; se agregan eligiendo archivos, soltandolos en la ventana o
- * copiandolos a la carpeta, como siempre.
+ * Workshop: los mods de la version elegida o de uno de sus proyectos. Cada
+ * version y cada proyecto tienen su carpeta Mods; se agregan eligiendo
+ * archivos, soltandolos en la ventana o copiandolos a la carpeta, como siempre.
  */
 /** Como abre la pantalla: sirve para dibujar en las capturas el arrastre y la confirmacion. */
 data class InicioWorkshop(val arrastrando: Boolean = false, val quitar: ModInstalado? = null)
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop()) {
     val v = estado.versionActiva
@@ -115,21 +119,34 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
             return@Column
         }
 
+        val proyecto = estado.proyectoMods
+        val donde = proyecto?.nombre ?: v.nombre
         Tarjeta(Modifier.fillMaxWidth()) {
             Text("Versión", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SelectorVersion(estado)
-            TextoSecundario(resumen(estado.mods, v.motor.version))
+            if (estado.proyectos.isNotEmpty()) {
+                Spacer(Modifier.size(2.dp))
+                Text("Mods de", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChipAmbito("Toda la versión", estado.cuentaMods[null] ?: 0, proyecto == null) { estado.elegirMods(null) }
+                    for (p in estado.proyectos) {
+                        ChipAmbito(p.nombre, estado.cuentaMods[p.carpeta] ?: 0, proyecto?.carpeta == p.carpeta) { estado.elegirMods(p) }
+                    }
+                }
+            }
+            TextoSecundario(resumen(estado.mods, v.motor.version, proyecto?.nombre, estado.cuentaMods[null] ?: 0))
         }
 
         ZonaSoltar(
             Modifier.dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = destino),
             arrastrando,
-            v.nombre,
+            donde,
+            if (proyecto == null) "esta versión" else "este proyecto",
         )
 
         if (estado.mods.isNotEmpty()) {
             Tarjeta(Modifier.fillMaxWidth()) {
-                TituloBloque("Mods de ${v.nombre}", Icons.Outlined.Extension)
+                TituloBloque("Mods de $donde", Icons.Outlined.Extension)
                 estado.mods.forEachIndexed { i, m ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     FilaMod(m) { aQuitar = m }
@@ -143,7 +160,13 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
         AlertDialog(
             onDismissRequest = { aQuitar = null },
             title = { Text("¿Quitar $nombre?") },
-            text = { Text("Se borra ${m.paquete.archivo.fileName} de la carpeta Mods de ${v?.nombre}. Las demás versiones no cambian.") },
+            text = {
+                val p = estado.proyectoMods
+                Text(
+                    if (p == null) "Se borra ${m.paquete.archivo.fileName} de la carpeta Mods de ${v?.nombre}. Las demás versiones y los proyectos no cambian."
+                    else "Se borra ${m.paquete.archivo.fileName} de la carpeta Mods de ${p.nombre}. La versión y los otros proyectos no cambian.",
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = { aQuitar = null; estado.quitarMod(m) },
@@ -155,8 +178,25 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
     }
 }
 
-private fun resumen(mods: List<ModInstalado>, motor: String): String {
-    if (mods.isEmpty()) return "Motor $motor · sin mods. Los cambios se ven la próxima vez que abras FunshiEngine."
+private fun resumen(mods: List<ModInstalado>, motor: String, proyecto: String?, deLaVersion: Int): String {
+    val cierre = if (proyecto == null) {
+        "Los cambios se ven la próxima vez que abras FunshiEngine."
+    } else {
+        when (deLaVersion) {
+            0 -> "Se cargan al abrir este proyecto."
+            1 -> "Se cargan al abrir este proyecto, junto con el mod de la versión."
+            else -> "Se cargan al abrir este proyecto, junto con los $deLaVersion mods de la versión."
+        }
+    }
+    val inicio = if (proyecto == null) "Motor $motor" else "Proyecto $proyecto"
+    if (mods.isEmpty()) {
+        return when {
+            proyecto == null -> "$inicio · sin mods. $cierre"
+            deLaVersion == 0 -> "$inicio · sin mods propios."
+            deLaVersion == 1 -> "$inicio · sin mods propios. Al abrirlo se carga el mod de la versión."
+            else -> "$inicio · sin mods propios. Al abrirlo se cargan los $deLaVersion mods de la versión."
+        }
+    }
     val cargan = mods.count { it.seCarga }
     val texto = if (mods.size == 1) "1 mod" else "${mods.size} mods"
     val estado = when (cargan) {
@@ -165,11 +205,11 @@ private fun resumen(mods: List<ModInstalado>, motor: String): String {
         1 -> "1 se carga y ${mods.size - 1} no"
         else -> "$cargan se cargan y ${mods.size - cargan} no"
     }
-    return "Motor $motor · $texto, $estado. Los cambios se ven la próxima vez que abras FunshiEngine."
+    return "$inicio · $texto, $estado. $cierre"
 }
 
 @Composable
-private fun ZonaSoltar(modifier: Modifier, arrastrando: Boolean, version: String) {
+private fun ZonaSoltar(modifier: Modifier, arrastrando: Boolean, donde: String, carpeta: String) {
     val cs = MaterialTheme.colorScheme
     val color = if (arrastrando) cs.primary else cs.outline
     Box(
@@ -188,14 +228,24 @@ private fun ZonaSoltar(modifier: Modifier, arrastrando: Boolean, version: String
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(
-                    if (arrastrando) "Soltalos para agregarlos a $version" else "Arrastrá archivos .fmod acá",
+                    if (arrastrando) "Soltalos para agregarlos a $donde" else "Arrastrá archivos .fmod acá",
                     fontWeight = FontWeight.Medium,
                     color = if (arrastrando) cs.primary else cs.onSurface,
                 )
-                TextoSecundario("También podés copiarlos a la carpeta Mods de esta versión.")
+                TextoSecundario("También podés copiarlos a la carpeta Mods de $carpeta.")
             }
         }
     }
+}
+
+@Composable
+private fun ChipAmbito(texto: String, cuenta: Int, elegido: Boolean, elegir: () -> Unit) {
+    FilterChip(
+        selected = elegido,
+        onClick = elegir,
+        label = { Text(if (cuenta > 0) "$texto · $cuenta" else texto) },
+        leadingIcon = if (elegido) ({ Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) }) else null,
+    )
 }
 
 @Composable
