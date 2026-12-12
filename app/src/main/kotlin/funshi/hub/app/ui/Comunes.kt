@@ -114,3 +114,10 @@ fun fechaCorta(instante: java.time.Instant): String =
 
 fun fechaIso(texto: String): String =
     runCatching { fechaCorta(java.time.Instant.parse(texto)) }.getOrDefault(texto)
+
+/** "2026-12-12" -> "12 dic 2026". Si no es una fecha, la deja como esta. */
+fun fechaDia(texto: String): String =
+    runCatching {
+        java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag("es"))
+            .format(java.time.LocalDate.parse(texto))
+    }.getOrDefault(texto)

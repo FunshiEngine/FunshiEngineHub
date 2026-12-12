@@ -1,6 +1,5 @@
 package funshi.hub.app
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +37,8 @@ fun HubApp(estado: EstadoHub, dialogoInstalls: DialogoInstalls? = null) {
         avisos.showSnackbar(m)
         estado.mensaje = null
     }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // Surface fija el color de texto por defecto; sin ella los titulos salen negros sobre el fondo oscuro.
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize()) {
             Navegacion(estado)
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -54,5 +55,5 @@ fun HubApp(estado: EstadoHub, dialogoInstalls: DialogoInstalls? = null) {
             }
         }
         SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).padding(16.dp))
-    }
+    } }
 }

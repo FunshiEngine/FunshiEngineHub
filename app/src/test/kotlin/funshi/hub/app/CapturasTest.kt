@@ -73,6 +73,12 @@ class CapturasTest {
             }
         }
         vs.activar("0.6.31")
+        // Datos en la version vieja, para que el dialogo de traer datos tenga algo que mostrar.
+        val viejaDir = rutas.version("0.6.4")
+        Files.createDirectories(viejaDir.proyectos.resolve("Juego del curso"))
+        Files.writeString(viejaDir.proyectos.resolve("Juego del curso/Juego del curso.fnep"), "x".repeat(180_000))
+        Files.createDirectories(viejaDir.mods)
+        Files.writeString(viejaDir.mods.resolve("particulas.json"), "x".repeat(12_000))
         val proyectos = rutas.version("0.6.31").proyectos
         listOf("Plataformas 2D" to ("0.6.31" to "2026-12-11T18:40:00Z"), "Demo de luces" to ("0.6.4" to "2026-12-09T10:15:00Z"), "Prueba fisica" to ("0.6.31" to "2026-12-01T21:00:00Z"))
             .forEach { (nombre, datos) ->

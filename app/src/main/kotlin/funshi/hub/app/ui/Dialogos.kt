@@ -100,7 +100,7 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
     var nombre by remember { mutableStateOf("") }
     val apps = remember { mutableStateListOf(Herramienta.AI, Herramienta.MCP, Herramienta.CLI) }
     val origenes = listOf<String?>(null) + estado.versiones.map { it.id }
-    var traerDe by remember { mutableStateOf(estado.versiones.firstOrNull()?.id) }
+    var traerDe by remember { mutableStateOf(estado.versionActiva?.id ?: estado.versiones.firstOrNull()?.id) }
 
     AlertDialog(
         onDismissRequest = cerrar,
@@ -132,7 +132,7 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
                     }
                 }
                 if (estado.versiones.isNotEmpty()) {
-                    Selector("Traer proyectos y configuraciones de", origenes, traerDe, { it?.let { id -> "La version $id" } ?: "Ninguna, empezar vacia" }) { traerDe = it }
+                    Selector("Traer proyectos y configuraciones de", origenes, traerDe, { it?.let { id -> estado.etiquetaVersion(id) } ?: "Ninguna, empezar vacia" }) { traerDe = it }
                     Text(
                         "Se copian; la version de origen queda igual.",
                         style = MaterialTheme.typography.bodySmall,
@@ -214,7 +214,10 @@ fun DialogoEditar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
 fun DialogoMigrar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
     val otras = estado.versiones.filter { it.id != id }
     if (otras.isEmpty()) { LaunchedEffect(Unit) { cerrar() }; return }
-    var desde by remember { mutableStateOf(otras.first().id) }
+    // Por defecto, la version activa; si no, una del catalogo antes que una build propia.
+    var desde by remember {
+        mutableStateOf((otras.firstOrNull { it.id == estado.activa } ?: otras.firstOrNull { it.origen != "local" } ?: otras.first()).id)
+    }
     val previa = remember(desde) { runCatching { estado.previaMigracion(desde, id) }.getOrNull() }
     val partes = remember { mutableStateListOf<ParteDatos>().apply { addAll(Migracion.PARTES.filter { it.porDefecto }) } }
     var resolucion by remember { mutableStateOf(ResolucionConflicto.SALTEAR) }
@@ -222,10 +225,10 @@ fun DialogoMigrar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
     AlertDialog(
         onDismissRequest = cerrar,
         modifier = Modifier.widthIn(min = 560.dp),
-        title = { Text("Traer datos a $id") },
+        title = { Text("Traer datos a ${estado.etiquetaVersion(id)}") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Selector("Desde", otras.map { it.id }, desde, { "La version $it" }) { desde = it }
+                Selector("Desde", otras.map { it.id }, desde, { estado.etiquetaVersion(it) }) { desde = it }
                 Column {
                     for ((parte, bytes) in previa?.partes.orEmpty()) {
                         FilaMarcable(
@@ -243,7 +246,7 @@ fun DialogoMigrar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
                     for ((r, texto) in listOf(
                         ResolucionConflicto.SALTEAR to "Dejar los de $id como estan",
                         ResolucionConflicto.RENOMBRAR to "Copiarlos con otro nombre",
-                        ResolucionConflicto.REEMPLAZAR to "Reemplazarlos por los de $desde",
+                        ResolucionConflicto.REEMPLAZAR to "Reemplazarlos por los de ${estado.etiquetaVersion(desde)}",
                     )) {
                         Row(Modifier.fillMaxWidth().clickable { resolucion = r }, verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = resolucion == r, onClick = { resolucion = r })
@@ -251,7 +254,7 @@ fun DialogoMigrar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
                         }
                     }
                 }
-                Text("Se copian; la version $desde queda igual.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Se copian; ${estado.etiquetaVersion(desde)} queda igual.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {

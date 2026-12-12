@@ -90,6 +90,12 @@ class EstadoHub(
 
     @Volatile private var cancelarTrabajo = false
 
+    /** Como se nombra una version en selectores y avisos: "Mi build (motor 0.6.32)". */
+    fun etiquetaVersion(id: String): String {
+        val v = versiones.firstOrNull { it.id == id } ?: return id
+        return if (v.nombre == v.motor.version) v.nombre else "${v.nombre} (motor ${v.motor.version})"
+    }
+
     val versionActiva: VersionInstalada? get() = versiones.firstOrNull { it.id == activa }
     val catalogoActual: Catalogo? get() = catalogo?.catalogo
 
@@ -253,6 +259,8 @@ class EstadoHub(
         const val DOCS = "https://funshiengine.github.io/WebSite/docs/"
         const val ADOPTIUM = "https://adoptium.net/"
 
-        fun megas(bytes: Long): String = "%.1f MB".format(bytes / 1_048_576.0)
+        /** Tamano legible: KB por debajo de 1 MB, para que algo chico no diga "0.0 MB". */
+        fun megas(bytes: Long): String =
+            if (bytes < 1_048_576) "%d KB".format(maxOf(1L, (bytes + 1023) / 1024)) else "%.1f MB".format(bytes / 1_048_576.0)
     }
 }

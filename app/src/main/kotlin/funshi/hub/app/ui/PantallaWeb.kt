@@ -29,7 +29,8 @@ import funshi.hub.nucleo.Versiones
  */
 @Composable
 fun PantallaWeb(estado: EstadoHub) {
-    val instaladas = estado.versiones.map { it.motor.version }.toSet()
+    // Una build propia con el mismo numero no cuenta como la version publicada.
+    val instaladas = estado.versiones.filter { it.origen != "local" }.map { it.motor.version }.toSet()
     val versiones = estado.catalogoActual?.motores.orEmpty()
         .sortedWith { a, b -> Versiones.comparar(b.version, a.version) }
         .take(MAXIMO_VERSIONES)
@@ -54,7 +55,7 @@ fun PantallaWeb(estado: EstadoHub) {
                                 if (m.version in instaladas) Etiqueta("Instalada", TemaHub.bien)
                                 else if (i == 0) Etiqueta("Nueva", MaterialTheme.colorScheme.primary, relleno = true)
                             }
-                            val linea = listOf(m.fecha, m.canal.takeIf { it != "estable" }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+                            val linea = listOf(fechaDia(m.fecha), m.canal.takeIf { it != "estable" }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
                             if (linea.isNotEmpty()) TextoSecundario(linea)
                             if (m.notas.isNotEmpty()) Text(m.notas, style = MaterialTheme.typography.bodyMedium)
                         }
