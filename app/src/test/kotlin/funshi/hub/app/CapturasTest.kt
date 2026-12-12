@@ -8,6 +8,7 @@ import funshi.hub.app.estado.EstadoHub
 import funshi.hub.app.estado.Seccion
 import funshi.hub.app.tema.TemaHub
 import funshi.hub.app.ui.DialogoInstalls
+import funshi.hub.app.ui.InicioWorkshop
 import funshi.hub.nucleo.AppCatalogo
 import funshi.hub.nucleo.AppFijada
 import funshi.hub.nucleo.Catalogo
@@ -32,6 +33,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import java.time.Instant
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -89,6 +93,19 @@ class CapturasTest {
                 Files.setLastModifiedTime(fnep, FileTime.from(Instant.parse(datos.second)))
             }
 
+        // Mods de ejemplo: cada version tiene los suyos.
+        val mods = rutas.version("0.6.31").mods
+        fmod(mods, "Ana.Particulas", "Partículas avanzadas", "1.2.0", "particulas.so", 380_000,
+            ""","autor":"Ana Ruiz","descripcion":"Emisores con colisiones, texturas animadas y presets listos para usar.","versionMotor":">=0.6.0"""")
+        fmod(mods, "Funshi.Terreno", "Terreno procedural", "0.3.1", "terreno.so", 1_400_000,
+            ""","autor":"FunshiEngine","descripcion":"Genera terrenos con ruido y pinta capas por altura.","dependencias":[{"id":"Ana.Ruido","versionMin":"1.0.0"}]""")
+        fmod(mods, "Leo.Exportador", "Exportador glTF", "2.0.0", "exportador.dll", 640_000,
+            ""","autor":"Leo","descripcion":"Exporta escenas a glTF 2.0 con materiales PBR."""")
+        fmod(mods, "Leo.Sombras", "Sombras suaves", "1.0.0", "sombras.so", 210_000,
+            ""","autor":"Leo","versionMotor":">=0.5.0 <0.6.0"""")
+        fmod(viejaDir.mods, "Mara.Camara", "Cámara cinemática", "0.9.0", "camara.so", 150_000,
+            ""","autor":"Mara","descripcion":"Rieles y cortes de cámara para escenas."""")
+
         fun p(n: String) = mapOf("linux-x64" to Paquete("https://example.invalid/$n.tar.gz", sha), "windows-x64" to Paquete("https://example.invalid/$n.zip", sha))
         val catalogo = Catalogo(
             motores = listOf(
@@ -112,6 +129,29 @@ class CapturasTest {
         estado.ponerSitio(SitioCargado(Rss.leer(rss), OrigenCatalogo.RED))
         return estado
     }
+
+    private fun fmod(carpeta: Path, id: String, nombre: String, version: String, binario: String, bytes: Int, extra: String) {
+        Files.createDirectories(carpeta)
+        val manifiesto = """{"esquemaVersion":1,"id":"$id","nombre":"$nombre","version":"$version","tipo":"nativo","puntoEntrada":"$binario"$extra}"""
+        val datos = ByteArray(bytes)
+        ZipOutputStream(Files.newOutputStream(carpeta.resolve("$id.fmod"))).use { z ->
+            z.putNextEntry(ZipEntry("ManifiestoMod.json"))
+            z.write(manifiesto.toByteArray())
+            z.closeEntry()
+            // Guardado sin comprimir para que el tamaño del archivo sea creíble.
+            z.putNextEntry(
+                ZipEntry(binario).apply {
+                    method = ZipEntry.STORED
+                    size = bytes.toLong()
+                    compressedSize = bytes.toLong()
+                    crc = CRC32().apply { update(datos) }.value
+                },
+            )
+            z.write(datos)
+            z.closeEntry()
+        }
+    }
+
 
     @OptIn(ExperimentalComposeUiApi::class)
     private fun capturar(nombre: String, ancho: Int = 1240, alto: Int = 800, contenido: @Composable () -> Unit) {
@@ -142,7 +182,13 @@ class CapturasTest {
         estado.seccion = Seccion.WEB
         capturar("07-web") { HubApp(estado) }
         estado.seccion = Seccion.WORKSHOP
-        capturar("08-workshop") { HubApp(estado) }
+        capturar("08-workshop", alto = 980) { HubApp(estado) }
+        capturar("09-workshop-soltando", alto = 980) { HubApp(estado, inicioWorkshop = InicioWorkshop(arrastrando = true)) }
+        capturar("10-workshop-quitar") { HubApp(estado, inicioWorkshop = InicioWorkshop(quitar = estado.mods.first { it.manifiesto?.id == "Leo.Sombras" })) }
+        estado.activar("0.6.4")
+        capturar("11-workshop-otra-version") { HubApp(estado) }
+        estado.activar("local")
+        capturar("12-workshop-sin-mods") { HubApp(estado) }
     }
 
     @Test

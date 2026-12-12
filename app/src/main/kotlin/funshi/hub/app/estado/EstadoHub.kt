@@ -16,6 +16,8 @@ import funshi.hub.nucleo.Instalador
 import funshi.hub.nucleo.Jdk
 import funshi.hub.nucleo.Lanzamiento
 import funshi.hub.nucleo.Migracion
+import funshi.hub.nucleo.ModInstalado
+import funshi.hub.nucleo.Mods
 import funshi.hub.nucleo.MotorCatalogo
 import funshi.hub.nucleo.ParteDatos
 import funshi.hub.nucleo.Plataforma
@@ -82,6 +84,9 @@ class EstadoHub(
         private set
     var proyectos by mutableStateOf<List<Proyecto>>(emptyList())
         private set
+    /** Mods de la version activa, con lo que el motor haria con cada uno. */
+    var mods by mutableStateOf<List<ModInstalado>>(emptyList())
+        private set
     var jdk by mutableStateOf<Path?>(null)
         private set
     var trabajo by mutableStateOf<Trabajo?>(null)
@@ -108,10 +113,12 @@ class EstadoHub(
         if (v == null) {
             dependencias = emptyList()
             proyectos = emptyList()
+            mods = emptyList()
         } else {
             val carpeta = rutas.version(v.id)
             dependencias = Dependencias.revisar(v, carpeta, catalogoActual, plataforma, jdk)
             proyectos = Proyectos.listar(carpeta.proyectos)
+            mods = Mods.listar(carpeta.mods, v.motor.version, plataforma)
         }
     }
 
@@ -199,6 +206,37 @@ class EstadoHub(
             }
         }
 
+    /** Copia los `.fmod` a la carpeta Mods de la version activa. */
+    fun agregarMods(archivos: List<Path>) {
+        val v = versionActiva ?: return
+        if (archivos.isEmpty()) return
+        alcance.launch {
+            val resultados = withContext(io) {
+                archivos.map { a ->
+                    runCatching { Mods.agregar(rutas.version(v.id).mods, a) }
+                        .getOrElse { Mods.ResultadoAgregar.Rechazado(a, it.message ?: "no se pudo copiar") }
+                }
+            }
+            mensaje = resumenAgregados(resultados, v.nombre)
+            recargar()
+        }
+    }
+
+    fun quitarMod(m: ModInstalado) {
+        val v = versionActiva ?: return
+        runCatching { Mods.quitar(rutas.version(v.id).mods, m.paquete.archivo) }
+            .onSuccess { mensaje = "Se quitó ${m.manifiesto?.nombre ?: m.paquete.archivo.fileName} de ${v.nombre}" }
+            .onFailure { mensaje = it.message }
+        recargar()
+    }
+
+    fun abrirCarpetaMods() {
+        val v = versionActiva ?: return
+        val carpeta = rutas.version(v.id).mods
+        runCatching { java.nio.file.Files.createDirectories(carpeta) }
+        abrirCarpeta(carpeta)
+    }
+
     fun cancelar() {
         cancelarTrabajo = true
     }
@@ -258,6 +296,22 @@ class EstadoHub(
         const val WEB = "https://funshiengine.github.io/WebSite/"
         const val DOCS = "https://funshiengine.github.io/WebSite/docs/"
         const val ADOPTIUM = "https://adoptium.net/"
+
+        fun resumenAgregados(r: List<Mods.ResultadoAgregar>, version: String): String {
+            val ok = r.filterIsInstance<Mods.ResultadoAgregar.Agregado>()
+            val no = r.filterIsInstance<Mods.ResultadoAgregar.Rechazado>()
+            val partes = mutableListOf<String>()
+            when {
+                ok.size == 1 && ok[0].reemplazo != null -> partes += "${ok[0].manifiesto.nombre} se actualizó a ${ok[0].manifiesto.version} en $version"
+                ok.size == 1 -> partes += "Se agregó ${ok[0].manifiesto.nombre} a $version"
+                ok.size > 1 -> partes += "Se agregaron ${ok.size} mods a $version"
+            }
+            when {
+                no.size == 1 -> partes += "${no[0].archivo.fileName} no se agregó: ${no[0].motivo}"
+                no.size > 1 -> partes += "${no.size} archivos no se agregaron (${no.joinToString { it.archivo.fileName.toString() }})"
+            }
+            return partes.joinToString(". ")
+        }
 
         /** Tamano legible: KB por debajo de 1 MB, para que algo chico no diga "0.0 MB". */
         fun megas(bytes: Long): String =

@@ -116,7 +116,7 @@ fun PantallaMain(estado: EstadoHub) {
 }
 
 @Composable
-private fun SelectorVersion(estado: EstadoHub) {
+fun SelectorVersion(estado: EstadoHub) {
     var abierto by remember { mutableStateOf(false) }
     val v = estado.versionActiva ?: return
     Box {

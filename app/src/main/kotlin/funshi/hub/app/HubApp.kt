@@ -22,15 +22,17 @@ import androidx.compose.ui.unit.dp
 import funshi.hub.app.estado.EstadoHub
 import funshi.hub.app.estado.Seccion
 import funshi.hub.app.ui.DialogoInstalls
+import funshi.hub.app.ui.InicioWorkshop
 import funshi.hub.app.ui.Navegacion
 import funshi.hub.app.ui.PantallaInstalls
 import funshi.hub.app.ui.PantallaLearn
 import funshi.hub.app.ui.PantallaMain
 import funshi.hub.app.ui.PantallaPendiente
 import funshi.hub.app.ui.PantallaWeb
+import funshi.hub.app.ui.PantallaWorkshop
 
 @Composable
-fun HubApp(estado: EstadoHub, dialogoInstalls: DialogoInstalls? = null) {
+fun HubApp(estado: EstadoHub, dialogoInstalls: DialogoInstalls? = null, inicioWorkshop: InicioWorkshop = InicioWorkshop()) {
     val avisos = remember { SnackbarHostState() }
     LaunchedEffect(estado.mensaje) {
         val m = estado.mensaje ?: return@LaunchedEffect
@@ -49,6 +51,7 @@ fun HubApp(estado: EstadoHub, dialogoInstalls: DialogoInstalls? = null) {
                         Seccion.INSTALLS -> PantallaInstalls(estado, dialogoInstalls)
                         Seccion.LEARN -> PantallaLearn(estado)
                         Seccion.WEB -> PantallaWeb(estado)
+                        Seccion.WORKSHOP -> PantallaWorkshop(estado, inicioWorkshop)
                         else -> PantallaPendiente(estado, s)
                     }
                 }
