@@ -35,6 +35,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import funshi.hub.app.estado.EstadoHub
+import funshi.hub.app.estado.PestanaWorkshop
 import funshi.hub.app.estado.Seccion
 import funshi.hub.app.tema.TemaHub
 import funshi.hub.nucleo.GravedadAviso
@@ -69,9 +73,15 @@ import java.nio.file.Path
  * archivos, soltandolos en la ventana o copiandolos a la carpeta, como siempre.
  */
 /** Como abre la pantalla: sirve para dibujar en las capturas el arrastre y la confirmacion. */
-data class InicioWorkshop(val arrastrando: Boolean = false, val quitar: ModInstalado? = null)
+data class InicioWorkshop(
+    val arrastrando: Boolean = false,
+    val quitar: ModInstalado? = null,
+    /** Publicacion cuya confirmacion de instalar aparece abierta. */
+    val instalar: Pair<funshi.hub.nucleo.ItemWorkshop, funshi.hub.nucleo.VersionWorkshop>? = null,
+    val menuCuenta: Boolean = false,
+)
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop()) {
     val v = estado.versionActiva
@@ -94,8 +104,9 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        TituloPantalla("Workshop", "Los mods de cada versión de FunshiEngine") {
-            if (v != null) {
+        val explorar = estado.web.pestana == PestanaWorkshop.EXPLORAR
+        TituloPantalla("Workshop", "Mods de cada versión y del Workshop de la web") {
+            if (v != null && !explorar) {
                 OutlinedButton(onClick = { estado.abrirCarpetaMods() }) {
                     Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -107,6 +118,18 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
                     Spacer(Modifier.width(8.dp))
                     Text("Agregar mods")
                 }
+                Spacer(Modifier.width(10.dp))
+            }
+            BotonCuenta(estado.web, inicio.menuCuenta)
+        }
+        SingleChoiceSegmentedButtonRow {
+            val opciones = listOf(PestanaWorkshop.INSTALADOS to "Instalados", PestanaWorkshop.EXPLORAR to "Explorar")
+            opciones.forEachIndexed { i, (p, texto) ->
+                SegmentedButton(
+                    selected = estado.web.pestana == p,
+                    onClick = { if (p == PestanaWorkshop.EXPLORAR) estado.web.abrirExplorar() else estado.web.pestana = p },
+                    shape = SegmentedButtonDefaults.itemShape(i, opciones.size),
+                ) { Text(texto) }
             }
         }
         if (v == null) {
@@ -135,7 +158,14 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
                     }
                 }
             }
-            TextoSecundario(resumen(estado.mods, v.motor.version, proyecto?.nombre, estado.cuentaMods[null] ?: 0))
+            TextoSecundario(
+                if (explorar) "Lo que instales del Workshop va a la carpeta Mods de $donde."
+                else resumen(estado.mods, v.motor.version, proyecto?.nombre, estado.cuentaMods[null] ?: 0),
+            )
+        }
+        if (explorar) {
+            ContenidoExplorar(estado, inicio.instalar)
+            return@Column
         }
 
         ZonaSoltar(

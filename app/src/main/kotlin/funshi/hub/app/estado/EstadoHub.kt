@@ -67,6 +67,7 @@ class EstadoHub(
     private val fuente: Fuente = FuenteHttp(),
     private val buscarJdk: () -> Path? = { Jdk.buscar(Plataforma.actual()) },
     private val io: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
+    variableWorkshop: String? = System.getenv(funshi.hub.nucleo.DireccionWorkshop.VARIABLE),
 ) {
     private val versionesStore = Versiones(rutas)
     private val instalador = Instalador(rutas, fuente, plataforma)
@@ -99,6 +100,14 @@ class EstadoHub(
     var trabajo by mutableStateOf<Trabajo?>(null)
         private set
     var mensaje by mutableStateOf<String?>(null)
+
+    /** Workshop de la web: catalogo, cuenta conectada e instalacion. */
+    val web = EstadoWorkshopWeb(
+        this, alcance, io,
+        direccionGuardada = { versionesStore.config().workshop },
+        guardarDireccion = { d -> versionesStore.guardarConfig(versionesStore.config().copy(workshop = d)) },
+        variable = variableWorkshop,
+    )
 
     @Volatile private var cancelarTrabajo = false
 

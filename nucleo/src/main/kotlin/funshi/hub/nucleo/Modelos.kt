@@ -13,6 +13,8 @@ data class ConfigHub(
     val idioma: String = "es",
     /** URL del catalogo de versiones. Vacio: el de la organizacion. */
     val catalogo: String = "",
+    /** Direccion del Workshop de la web. Vacio: el de la organizacion, cuando este en linea. */
+    val workshop: String = "",
 )
 
 /** Una pieza instalada dentro de una version. */

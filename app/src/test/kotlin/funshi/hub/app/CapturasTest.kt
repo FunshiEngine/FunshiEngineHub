@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import funshi.hub.app.estado.EstadoHub
 import funshi.hub.app.estado.Seccion
 import funshi.hub.app.tema.TemaHub
@@ -130,6 +131,7 @@ class CapturasTest {
         val estado = EstadoHub(
             rutas, CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
             Fuente { error("sin red") }, buscarJdk = { Path.of("/usr/lib/jvm/temurin-17-jdk") }, io = Dispatchers.Unconfined,
+            variableWorkshop = null,
         )
         estado.ponerCatalogo(CatalogoCargado(catalogo, OrigenCatalogo.RED))
         val rss = javaClass.getResource("/sitio-rss.xml")!!.readText()
@@ -214,6 +216,7 @@ class CapturasTest {
         val estado = EstadoHub(
             RutasHub(Files.createTempDirectory("hub-vacio")), CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
             Fuente { error("sin red") }, buscarJdk = { null }, io = Dispatchers.Unconfined,
+            variableWorkshop = null,
         )
         estado.ponerCatalogo(CatalogoCargado(null, OrigenCatalogo.NINGUNO, "sin red"))
         capturar("00-sin-versiones") { HubApp(estado) }
@@ -222,5 +225,98 @@ class CapturasTest {
         estado.ponerSitio(SitioCargado(emptyList(), OrigenCatalogo.NINGUNO, "sin red"))
         estado.seccion = Seccion.LEARN
         capturar("00-learn-sin-red") { HubApp(estado) }
+    }
+
+    /** Imagen de ejemplo para miniaturas y capturas: un degradado con formas. */
+    private fun imagen(a: Int, b: Int, semilla: Int): androidx.compose.ui.graphics.ImageBitmap {
+        val sup = org.jetbrains.skia.Surface.makeRasterN32Premul(640, 360)
+        val c = sup.canvas
+        val banda = org.jetbrains.skia.Paint()
+        for (i in 0 until 64) {
+            val t = i / 63f
+            fun mezcla(desp: Int) = (((a shr desp) and 0xFF) * (1 - t) + ((b shr desp) and 0xFF) * t).toInt()
+            banda.color = org.jetbrains.skia.Color.makeRGB(mezcla(16), mezcla(8), mezcla(0))
+            c.drawRect(org.jetbrains.skia.Rect.makeXYWH(i * 10f, 0f, 11f, 360f), banda)
+        }
+        val r = java.util.Random(semilla.toLong())
+        val p = org.jetbrains.skia.Paint().apply { isAntiAlias = true }
+        repeat(14) {
+            p.color = org.jetbrains.skia.Color.makeARGB(40 + r.nextInt(90), 255, 255, 255)
+            c.drawCircle(r.nextFloat() * 640f, r.nextFloat() * 360f, 8f + r.nextFloat() * 60f, p)
+        }
+        p.color = org.jetbrains.skia.Color.makeARGB(110, 0, 0, 0)
+        c.drawRect(org.jetbrains.skia.Rect.makeXYWH(0f, 280f, 640f, 80f), p)
+        return sup.makeImageSnapshot().toComposeImageBitmap()
+    }
+
+    @Test
+    fun explorar() {
+        val estado = hubDeEjemplo()
+        val web = estado.web
+        web.base = "https://workshop.funshiengine.example"
+        web.usuario = funshi.hub.nucleo.UsuarioWorkshop("u1", "Ivan", urlPerfil = "https://workshop.funshiengine.example/u/ivan")
+        val creador = { n: String -> funshi.hub.nucleo.CreadorWorkshop(n) }
+        fun ver(id: String, v: String, rango: String = ">=0.6.0", plataformas: List<String> = listOf("linux", "windows")) =
+            funshi.hub.nucleo.VersionWorkshop("v-$id-$v", v, rango, plataformas, codigoNativo = true, modId = id, licencia = "MIT", tamano = 420_000, creada = "2026-12-11T10:00:00Z")
+        val url = { n: String -> "https://workshop.funshiengine.example/capturas/$n.png" }
+        val items = listOf(
+            funshi.hub.nucleo.ItemWorkshop("agua-estilizada", "mod", "Agua estilizada", "Superficies de agua con espuma en los bordes, reflejos y olas por viento.",
+                creador("Mara"), descargas = 2310, miniaturaUrl = url("agua"), ultima = ver("Mara.Agua", "1.0.2")),
+            funshi.hub.nucleo.ItemWorkshop("particulas-avanzadas", "mod", "Partículas avanzadas", "Emisores con colisiones, texturas animadas y presets listos para usar.",
+                creador("Ana Ruiz"), descargas = 4812, miniaturaUrl = url("particulas"), ultima = ver("Ana.Particulas", "1.3.0")),
+            funshi.hub.nucleo.ItemWorkshop("exportador-gltf", "mod", "Exportador glTF", "Exporta escenas a glTF 2.0 con materiales PBR.",
+                creador("Leo"), descargas = 1975, miniaturaUrl = url("exportador"), ultima = ver("Leo.Exportador", "2.0.0")),
+            funshi.hub.nucleo.ItemWorkshop("niebla-volumetrica", "mod", "Niebla volumétrica", "Niebla por capas con luz que la atraviesa.",
+                creador("Ana Ruiz"), descargas = 1204, miniaturaUrl = url("niebla"), ultima = ver("Ana.Niebla", "0.5.0")),
+            funshi.hub.nucleo.ItemWorkshop("linterna-rtx", "mod", "Linterna con trazado de rayos", "Linterna con sombras por trazado de rayos en placas compatibles.",
+                creador("Tomás"), descargas = 388, miniaturaUrl = url("linterna"), ultima = ver("Tomas.Linterna", "0.2.0", plataformas = listOf("windows"))),
+            funshi.hub.nucleo.ItemWorkshop("rocas-del-desierto", "assets", "Rocas del desierto", "32 rocas con texturas 2K y colisiones simples.",
+                creador("Estudio Duna"), descargas = 3120, miniaturaUrl = url("rocas")),
+        )
+        val colores = mapOf(
+            "agua" to (0xFF0E4C75.toInt() to 0xFF3BB4C9.toInt()),
+            "particulas" to (0xFF5B1A6E.toInt() to 0xFFF08A3C.toInt()),
+            "exportador" to (0xFF1F2937.toInt() to 0xFF64748B.toInt()),
+            "niebla" to (0xFF334155.toInt() to 0xFFCBD5E1.toInt()),
+            "linterna" to (0xFF111827.toInt() to 0xFFEAB308.toInt()),
+            "rocas" to (0xFF7C4A1E.toInt() to 0xFFE7B871.toInt()),
+            "agua-2" to (0xFF064E3B.toInt() to 0xFF5EEAD4.toInt()),
+            "agua-3" to (0xFF1E3A8A.toInt() to 0xFF93C5FD.toInt()),
+        )
+        colores.entries.forEachIndexed { i, (n, c) -> web.imagenes[url(n)] = imagen(c.first, c.second, i) }
+        web.pagina = funshi.hub.nucleo.PaginaWorkshop(items, 1, 38)
+        // Ana.Niebla esta desactivado en la version de ejemplo: lo marca asi.
+        estado.seccion = Seccion.WORKSHOP
+        web.pestana = funshi.hub.app.estado.PestanaWorkshop.EXPLORAR
+        web.tipo = funshi.hub.app.estado.TipoWorkshop.TODOS
+
+        capturar("17-explorar", alto = 1340) { HubApp(estado) }
+        capturar("18-cuenta-menu") { HubApp(estado, inicioWorkshop = InicioWorkshop(menuCuenta = true)) }
+        capturar("19-explorar-instalar") { HubApp(estado, inicioWorkshop = InicioWorkshop(instalar = items[0] to items[0].ultima!!)) }
+        web.instalando = "agua-estilizada" to 0.45f
+        capturar("20-explorar-instalando") { HubApp(estado) }
+        web.instalando = null
+
+        web.ficha = funshi.hub.nucleo.FichaWorkshop(
+            "agua-estilizada", "mod", "Agua estilizada", items[0].resumen, creador("Mara"), descargas = 2310, miniaturaUrl = url("agua"),
+            ultima = items[0].ultima,
+            descripcion = "Superficies de agua con espuma en los bordes, reflejos de la escena y olas que siguen al viento. Trae tres materiales listos (lago, río y mar) y un componente para ajustar la altura de las olas desde el inspector.",
+            etiquetas = listOf("agua", "materiales", "efectos"),
+            capturas = listOf("agua", "agua-2", "agua-3").map { funshi.hub.nucleo.CapturaWorkshop(url(it), 1280, 720) },
+            versiones = listOf(
+                items[0].ultima!!.copy(notas = "Corrige la espuma en orillas con pendiente."),
+                ver("Mara.Agua", "1.0.0").copy(creada = "2026-11-20T10:00:00Z", notas = "Primera versión."),
+            ),
+        )
+        capturar("21-explorar-ficha", alto = 1380) { HubApp(estado) }
+        web.ficha = null
+
+        web.usuario = null
+        capturar("22-explorar-sin-cuenta", alto = 1240) { HubApp(estado) }
+        web.conectando = true
+        capturar("23-conectando") { HubApp(estado) }
+        web.conectando = false
+        web.base = null
+        capturar("24-explorar-sin-direccion") { HubApp(estado) }
     }
 }
