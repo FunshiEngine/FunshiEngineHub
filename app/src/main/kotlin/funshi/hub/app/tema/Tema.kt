@@ -13,8 +13,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 /**
- * Mismo criterio de colores que FunshiEngineAI: superficies neutras y el
- * acento solo en acciones y seleccion, con contraste comprobado.
+ * Mismo criterio de colores que FunshiEngineAI: superficies con un tinte
+ * violeta suave y el acento solo en acciones y seleccion, con contraste
+ * comprobado. Sin verdes ni azules, para que todo acompañe al violeta.
  */
 object TemaHub {
     const val ACENTO_POR_DEFECTO: Int = 0xFF6200EE.toInt()
@@ -25,9 +26,9 @@ object TemaHub {
     }
 
     private fun oscuro(acento: Color): ColorScheme {
-        val fondo = Color(0xFF1A1B1F)
-        val barra = Color(0xFF131417)
-        val texto = Color(0xFFE7E7EC)
+        val fondo = Color(0xFF1C1822)
+        val barra = Color(0xFF141118)
+        val texto = Color(0xFFEDE7F1)
         val primary = conContraste(acento, fondo, 4.5, haciaClaro = true)
         return darkColorScheme(
             primary = primary,
@@ -44,16 +45,16 @@ object TemaHub {
             onBackground = texto,
             surface = fondo,
             onSurface = texto,
-            surfaceVariant = Color(0xFF26272D),
-            onSurfaceVariant = Color(0xFFB4B5BE),
+            surfaceVariant = Color(0xFF2A2430),
+            onSurfaceVariant = Color(0xFFBDB2C6),
             surfaceTint = primary,
-            surfaceContainerLowest = Color(0xFF0F1013),
+            surfaceContainerLowest = Color(0xFF100D13),
             surfaceContainerLow = barra,
-            surfaceContainer = Color(0xFF212227),
-            surfaceContainerHigh = Color(0xFF292A30),
-            surfaceContainerHighest = Color(0xFF32333A),
-            outline = Color(0xFF5A5B64),
-            outlineVariant = Color(0xFF34353C),
+            surfaceContainer = Color(0xFF231E29),
+            surfaceContainerHigh = Color(0xFF2C2632),
+            surfaceContainerHighest = Color(0xFF363039),
+            outline = Color(0xFF62586B),
+            outlineVariant = Color(0xFF38313F),
             error = Color(0xFFFF8A80),
             onError = Color(0xFF3B0A0A),
             errorContainer = Color(0xFF5C1D1D),
@@ -63,8 +64,8 @@ object TemaHub {
 
     private fun claro(acento: Color): ColorScheme {
         val fondo = Color.White
-        val barra = Color(0xFFF3F3F6)
-        val texto = Color(0xFF1B1B20)
+        val barra = Color(0xFFF6F2F8)
+        val texto = Color(0xFF1D1820)
         val primary = conContraste(acento, fondo, 4.5, haciaClaro = false)
         return lightColorScheme(
             primary = primary,
@@ -81,16 +82,16 @@ object TemaHub {
             onBackground = texto,
             surface = fondo,
             onSurface = texto,
-            surfaceVariant = Color(0xFFEDEDF1),
-            onSurfaceVariant = Color(0xFF50515A),
+            surfaceVariant = Color(0xFFF0EAF3),
+            onSurfaceVariant = Color(0xFF564C5D),
             surfaceTint = primary,
             surfaceContainerLowest = fondo,
             surfaceContainerLow = barra,
-            surfaceContainer = Color(0xFFEEEEF2),
-            surfaceContainerHigh = Color(0xFFE8E8ED),
-            surfaceContainerHighest = Color(0xFFE2E2E8),
-            outline = Color(0xFF8A8B94),
-            outlineVariant = Color(0xFFDCDCE2),
+            surfaceContainer = Color(0xFFF2ECF5),
+            surfaceContainerHigh = Color(0xFFEDE6F0),
+            surfaceContainerHighest = Color(0xFFE6DFEA),
+            outline = Color(0xFF8E8494),
+            outlineVariant = Color(0xFFDFD7E3),
             error = Color(0xFFB3261E),
             onError = Color.White,
             errorContainer = Color(0xFFFCE4E2),
@@ -99,7 +100,7 @@ object TemaHub {
     }
 
     fun textoSobre(fondo: Color): Color =
-        if (contraste(Color.White, fondo) >= contraste(Color(0xFF111114), fondo)) Color.White else Color(0xFF111114)
+        if (contraste(Color.White, fondo) >= contraste(Color(0xFF120E15), fondo)) Color.White else Color(0xFF120E15)
 
     fun contraste(a: Color, b: Color): Double {
         val la = a.luminance().toDouble()
@@ -118,8 +119,8 @@ object TemaHub {
         return c
     }
 
-    /** Colores de estado que no dependen del acento. */
-    val bien = Color(0xFF4CAF7D)
+    /** Colores de estado que no dependen del acento: rosa para lo que está bien, ámbar para los avisos. */
+    val bien = Color(0xFFF07CC8)
     val aviso = Color(0xFFE0A33A)
 }
 
