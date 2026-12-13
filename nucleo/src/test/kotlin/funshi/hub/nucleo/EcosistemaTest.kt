@@ -292,7 +292,7 @@ class ActualizarEImportarTest {
         motor.resolve("lib/libx.so").writeText("so")
         Files.createDirectories(compartido.resolve("registry"))
         compartido.resolve("registry/engine.json").writeText(
-            """{"schemaVersion":1,"tool":"engine","version":"0.6.31","executable":"${motor.resolve("FunshiEngineGL")}"}""")
+            """{"schemaVersion":1,"tool":"engine","version":"0.6.31","executable":"${motor.resolve("FunshiEngineGL").toString().replace("\\", "\\\\")}"}""")
         val proyecto = compartido.resolve("FunshiEngine-DATA/Proyects/Viejo")
         Files.createDirectories(proyecto)
         proyecto.resolve("Viejo.fnep").writeText("{}")
