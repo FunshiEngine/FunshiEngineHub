@@ -35,6 +35,15 @@ data class AppCatalogo(
     val paquetes: Map<String, Paquete> = emptyMap(),
 )
 
+/** La ultima version estable de Funshi Hub y sus instaladores. */
+@Serializable
+data class HubCatalogo(
+    val version: String,
+    val pagina: String = "",
+    /** Clave de [Plataforma] -> URL del instalador (MSI o DEB). */
+    val instaladores: Map<String, String> = emptyMap(),
+)
+
 /**
  * Catalogo de versiones (`catalogo.json`). El Hub lo baja de una URL fija y
  * nunca llama a la API de GitHub.
@@ -46,6 +55,8 @@ data class Catalogo(
     val motores: List<MotorCatalogo> = emptyList(),
     /** Clave de [Herramienta] -> versiones publicadas. */
     val apps: Map<String, List<AppCatalogo>> = emptyMap(),
+    /** La ultima release de Funshi Hub, para avisar que hay una nueva. */
+    val hub: HubCatalogo? = null,
 ) {
     /** Motores con paquete para la plataforma, del mas nuevo al mas viejo. */
     fun motoresPara(p: Plataforma): List<MotorCatalogo> =
@@ -90,6 +101,13 @@ data class Catalogo(
                 if (h == null || !h.esApp) problemas += "motor ${m.version}: app desconocida '$clave'"
                 else if (app(h, fijada.version) == null)
                     problemas += "motor ${m.version}: ${h.nombre} ${fijada.version} no está en el catálogo"
+            }
+        }
+        hub?.let { hb ->
+            if (!Versiones.esValida(hb.version)) problemas += "hub: versión inválida '${hb.version}'"
+            for ((clave, url) in hb.instaladores) {
+                if (Plataforma.desdeClave(clave) == null) problemas += "hub: plataforma desconocida '$clave'"
+                if (!url.startsWith("https://")) problemas += "hub/$clave: la URL no es https"
             }
         }
         for ((clave, lista) in apps) {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Extension
@@ -43,6 +44,7 @@ import funshi.hub.app.estado.Seccion
 import funshi.hub.app.tema.TemaHub
 import funshi.hub.nucleo.Dependencia
 import funshi.hub.nucleo.EstadoDependencia
+import funshi.hub.nucleo.InstalacionPrevia
 
 /**
  * Main: la version elegida, sus dependencias y sus proyectos. Desde aca se
@@ -53,16 +55,12 @@ fun PantallaMain(estado: EstadoHub) {
     val v = estado.versionActiva
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         TituloPantalla("Main", "Lo que abre FunshiEngine, desde acá o desde su acceso directo")
+        for (p in estado.previas) TarjetaPrevia(estado, p)
         if (v == null) {
-            Tarjeta(Modifier.fillMaxWidth()) {
-                Vacio(
-                    Icons.Outlined.Inventory2,
-                    "Todavía no hay una versión de FunshiEngine",
-                    "Instalá una desde Installs y aparece acá, lista para abrir.",
-                ) { Button(onClick = { estado.seccion = Seccion.INSTALLS }) { Text("Ir a Installs") } }
-            }
+            InicioSinVersiones(estado)
             return@Column
         }
+        AvisosActualizacion(estado)
 
         Tarjeta(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,6 +109,101 @@ fun PantallaMain(estado: EstadoHub) {
                 TituloBloque("Dependencias", Icons.Outlined.Extension)
                 estado.dependencias.forEach { FilaDependencia(estado, v.id, it) }
             }
+        }
+    }
+}
+
+/** Sin versiones: instalar el motor recomendado con un boton, o elegir en Installs. */
+@Composable
+private fun InicioSinVersiones(estado: EstadoHub) {
+    val m = estado.motorRecomendado
+    val c = estado.catalogo
+    val texto = when {
+        m != null -> "Se instala FunshiEngine ${m.version} con " +
+            enLista(estado.appsRecomendadas(m).sortedBy { it.ordinal }.map { it.nombre }) +
+            ". Cada versión guarda sus proyectos aparte y se abre desde acá o desde su acceso directo."
+        c == null -> "Buscando las versiones publicadas de FunshiEngine…"
+        c.catalogo == null -> "No se pudieron leer las versiones publicadas. Revisá la conexión, o importá una carpeta del motor desde Installs."
+        else -> "Todavía no hay una versión de FunshiEngine publicada para instalar desde el Hub en este sistema."
+    }
+    Tarjeta(Modifier.fillMaxWidth()) {
+        Vacio(Icons.Outlined.Inventory2, "Todavía no hay una versión de FunshiEngine", texto) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (m != null) {
+                    Button(onClick = { estado.instalarRecomendado() }, enabled = estado.trabajo == null) {
+                        Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Instalar FunshiEngine ${m.version}")
+                    }
+                }
+                TextButton(onClick = { estado.seccion = Seccion.INSTALLS }) {
+                    Text(if (m != null) "Elegir en Installs" else "Ir a Installs")
+                }
+            }
+        }
+    }
+}
+
+/** "A, B y C". */
+private fun enLista(nombres: List<String>): String =
+    if (nombres.size <= 1) nombres.joinToString("") else nombres.dropLast(1).joinToString(", ") + " y " + nombres.last()
+
+/** Una instalacion del instalador viejo del motor, para pasarla al Hub. */
+@Composable
+private fun TarjetaPrevia(estado: EstadoHub, p: InstalacionPrevia) {
+    Tarjeta(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Inventory2, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (p.version.isNotEmpty()) "Tenés FunshiEngine ${p.version} del instalador anterior"
+                    else "Tenés FunshiEngine del instalador anterior",
+                    fontWeight = FontWeight.Medium,
+                )
+                TextoSecundario(
+                    "Se copia como una versión del Hub" + (if (p.datos != null) ", con tus proyectos" else "") +
+                        ". La instalación anterior no se toca. ${p.carpeta}",
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Button(onClick = { estado.importarPrevia(p) }, enabled = estado.trabajo == null) { Text("Importar") }
+        }
+    }
+}
+
+/** Motor o Hub nuevos. Las apps nuevas se ven en Dependencias. */
+@Composable
+private fun AvisosActualizacion(estado: EstadoHub) {
+    estado.motorNuevo?.let { n ->
+        AvisoNuevo(
+            "FunshiEngine ${n.motor.version} ya salió",
+            "Se instala al lado de ${estado.versionActiva?.nombre ?: n.instaladoMasNuevo}, con tus proyectos, y la versión que usás ahora queda en Installs.",
+            "Actualizar",
+            enabled = estado.trabajo == null,
+        ) { estado.actualizarMotor() }
+    }
+    estado.hubNuevo?.let { n ->
+        AvisoNuevo(
+            "Funshi Hub ${n.version} ya salió",
+            "Tenés la ${estado.versionHub}. Bajá el instalador y abrilo: reemplaza a esta versión y no toca tus versiones de FunshiEngine.",
+            if (n.instalador != null) "Bajar instalador" else "Ver la versión",
+        ) { estado.bajarHubNuevo() }
+    }
+}
+
+@Composable
+private fun AvisoNuevo(titulo: String, texto: String, boton: String, enabled: Boolean = true, accion: () -> Unit) {
+    Tarjeta(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Update, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(titulo, fontWeight = FontWeight.Medium)
+                TextoSecundario(texto)
+            }
+            Spacer(Modifier.width(12.dp))
+            Button(onClick = accion, enabled = enabled) { Text(boton) }
         }
     }
 }

@@ -18,6 +18,20 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
 }
 
+// La version de appVersion queda como recurso para que el Hub sepa cual es.
+val versionHub = tasks.register("versionHub") {
+    val version = providers.gradleProperty("appVersion")
+    val salida = layout.buildDirectory.dir("generated/version")
+    inputs.property("version", version)
+    outputs.dir(salida)
+    doLast {
+        val archivo = salida.get().file("funshi-hub.version").asFile
+        archivo.parentFile.mkdirs()
+        archivo.writeText(version.get())
+    }
+}
+sourceSets.main { resources.srcDir(versionHub) }
+
 tasks.test {
     useJUnitPlatform()
     // Las capturas se dibujan fuera de pantalla: no hace falta escritorio.
