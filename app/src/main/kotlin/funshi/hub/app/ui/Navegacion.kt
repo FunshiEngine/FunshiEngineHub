@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.foundation.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,7 +27,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.loadImageBitmap
+import androidx.compose.ui.res.useResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import funshi.hub.app.estado.EstadoHub
@@ -49,9 +57,30 @@ fun Navegacion(estado: EstadoHub) {
         Modifier.fillMaxHeight().width(220.dp).background(cs.surfaceContainerLow).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(Modifier.padding(start = 10.dp, top = 6.dp, bottom = 18.dp)) {
-            Text("Funshi Hub", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Versiones de FunshiEngine", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Column(Modifier.padding(start = 6.dp, top = 6.dp, bottom = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    logoHub(),
+                    contentDescription = "Logo de FunshiEngine",
+                    modifier = Modifier.size(46.dp),
+                    colorFilter = ColorFilter.tint(cs.primary),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Funshi Hub",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Versiones de FunshiEngine",
+                Modifier.padding(start = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
         }
         for (s in Seccion.entries) Item(s, estado.seccion == s) { estado.seccion = s }
         Spacer(Modifier.weight(1f))
@@ -91,4 +120,10 @@ private fun Item(s: Seccion, elegido: Boolean, alPulsar: () -> Unit) {
             fontWeight = if (elegido) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
+}
+
+/** Logo de FunshiEngine, el mismo isotipo que usa FunshiEngineOpenGL, suavizado al achicarlo. */
+@Composable
+fun logoHub(): Painter = remember {
+    BitmapPainter(useResource("logo-92.png", ::loadImageBitmap), filterQuality = FilterQuality.High)
 }

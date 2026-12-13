@@ -2,6 +2,7 @@ package funshi.hub.app
 
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -15,6 +16,7 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "Funshi Hub",
+        icon = painterResource("logo.png"),
         state = rememberWindowState(size = DpSize(1240.dp, 800.dp)),
     ) {
         window.minimumSize = java.awt.Dimension(980, 640)

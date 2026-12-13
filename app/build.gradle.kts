@@ -38,9 +38,17 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Deb)
             packageName = "FunshiHub"
+            description = "Lanzador de versiones de FunshiEngine"
+            vendor = "FunshiEngine"
             packageVersion = providers.gradleProperty("appVersion").get()
             includeAllModules = true
+            linux {
+                iconFile.set(project.file("empaquetado/FunshiHub.png"))
+                menuGroup = "Development"
+                shortcut = true
+            }
             windows {
+                iconFile.set(project.file("empaquetado/FunshiHub.ico"))
                 menu = true
                 shortcut = true
                 perUserInstall = true

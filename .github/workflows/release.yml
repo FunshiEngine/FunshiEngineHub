@@ -1,0 +1,167 @@
+name: Release
+
+# Al subir un tag vX.Y.Z arma los instaladores de Funshi Hub (MSI para Windows y
+# DEB para Linux) y los lanzadores en C++, y los publica en el release del tag.
+# En las ramas feat/ y en los pull requests que tocan el empaquetado solo los
+# arma, para ver que siguen funcionando, sin publicar nada.
+
+on:
+  push:
+    tags: ['v*.*.*']
+    branches: ['feat/**']
+    paths:
+      - '.github/workflows/release.yml'
+      - 'app/build.gradle.kts'
+      - 'app/empaquetado/**'
+      - 'app/src/main/resources/**'
+      - 'lanzador/**'
+      - 'gradle.properties'
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'app/build.gradle.kts'
+      - 'app/empaquetado/**'
+      - 'app/src/main/resources/**'
+      - 'lanzador/**'
+      - 'gradle.properties'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  instalador:
+    name: Instalador (${{ matrix.nombre }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Windows x64
+            os: windows-latest
+            tarea: packageMsi
+            formato: msi
+          - nombre: Linux x64
+            os: ubuntu-latest
+            tarea: packageDeb
+            formato: deb
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Versión
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(sed -n 's/^appVersion=//p' gradle.properties)"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "La versión '$version' tiene que ser X.Y.Z con números." >&2
+            exit 1
+          fi
+          echo "valor=$version" >> "$GITHUB_OUTPUT"
+
+      - name: fakeroot
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y fakeroot
+
+      - name: Armar el instalador
+        shell: bash
+        run: ./gradlew --no-daemon :app:${{ matrix.tarea }} -PappVersion=${{ steps.version.outputs.valor }}
+
+      - name: Renombrar
+        shell: bash
+        run: |
+          mkdir -p salida
+          archivo="$(find app/build/compose/binaries -name '*.${{ matrix.formato }}' | head -n 1)"
+          test -n "$archivo"
+          cp "$archivo" "salida/FunshiHub-${{ steps.version.outputs.valor }}-${{ matrix.formato == 'msi' && 'windows-x64' || 'linux-x64' }}.${{ matrix.formato }}"
+          ls -la salida
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.formato }}
+          path: salida/
+          if-no-files-found: error
+
+  lanzador:
+    name: Lanzador (${{ matrix.nombre }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Windows x64
+            os: windows-latest
+            plataforma: windows-x64
+          - nombre: Linux x64
+            os: ubuntu-latest
+            plataforma: linux-x64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar
+        shell: bash
+        run: |
+          cmake -S lanzador -B build-lanzador -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build-lanzador --config Release --parallel
+          cmake --install build-lanzador --config Release --prefix salida/FunshiLanzador
+
+      - name: Comprimir
+        shell: bash
+        run: |
+          cd salida
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            7z a "FunshiLanzador-${{ matrix.plataforma }}.zip" FunshiLanzador
+          else
+            tar -czf "FunshiLanzador-${{ matrix.plataforma }}.tar.gz" FunshiLanzador
+          fi
+          rm -rf FunshiLanzador
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lanzador-${{ matrix.plataforma }}
+          path: salida/
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar el release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [instalador, lanzador]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: archivos
+          merge-multiple: true
+
+      - name: Sumas SHA-256
+        run: |
+          cd archivos
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Crear el release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" archivos/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Funshi Hub ${GITHUB_REF_NAME#v}" \
+            --generate-notes

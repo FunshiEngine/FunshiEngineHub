@@ -274,14 +274,14 @@ class CapturasTest {
                 creador("Estudio Duna"), descargas = 3120, miniaturaUrl = url("rocas")),
         )
         val colores = mapOf(
-            "agua" to (0xFF0E4C75.toInt() to 0xFF3BB4C9.toInt()),
+            "agua" to (0xFF3A1452.toInt() to 0xFFE58BD6.toInt()),
             "particulas" to (0xFF5B1A6E.toInt() to 0xFFF08A3C.toInt()),
-            "exportador" to (0xFF1F2937.toInt() to 0xFF64748B.toInt()),
-            "niebla" to (0xFF334155.toInt() to 0xFFCBD5E1.toInt()),
-            "linterna" to (0xFF111827.toInt() to 0xFFEAB308.toInt()),
+            "exportador" to (0xFF2A2133.toInt() to 0xFF8C7A9C.toInt()),
+            "niebla" to (0xFF3B3047.toInt() to 0xFFE6D6EF.toInt()),
+            "linterna" to (0xFF1E1424.toInt() to 0xFFEAB308.toInt()),
             "rocas" to (0xFF7C4A1E.toInt() to 0xFFE7B871.toInt()),
-            "agua-2" to (0xFF064E3B.toInt() to 0xFF5EEAD4.toInt()),
-            "agua-3" to (0xFF1E3A8A.toInt() to 0xFF93C5FD.toInt()),
+            "agua-2" to (0xFF4A1238.toInt() to 0xFFFF9EC7.toInt()),
+            "agua-3" to (0xFF2E1A5E.toInt() to 0xFFB79CF5.toInt()),
         )
         colores.entries.forEachIndexed { i, (n, c) -> web.imagenes[url(n)] = imagen(c.first, c.second, i) }
         web.pagina = funshi.hub.nucleo.PaginaWorkshop(items, 1, 38)
