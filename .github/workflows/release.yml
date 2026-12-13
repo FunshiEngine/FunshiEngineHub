@@ -1,6 +1,6 @@
 name: Release
 
-# Al subir un tag vX.Y.Z arma los instaladores de Funshi Hub (MSI para Windows y
+# Al subir un tag vX.Y.Z (o al publicar un release nuevo desde github.com) arma los instaladores de Funshi Hub (MSI para Windows y
 # DEB para Linux) y los lanzadores en C++, y los publica en el release del tag.
 # En las ramas feat/ y en los pull requests que tocan el empaquetado solo los
 # arma, para ver que siguen funcionando, sin publicar nada.
@@ -157,11 +157,19 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Crear el release
+      # Si el release ya existe (porque se creó desde Releases en github.com,
+      # que es lo que crea el tag), solo le suma los instaladores.
+      - name: Crear el release o sumarle los instaladores
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" archivos/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Funshi Hub ${GITHUB_REF_NAME#v}" \
-            --generate-notes
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" archivos/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" archivos/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Funshi Hub ${GITHUB_REF_NAME#v}" \
+              --generate-notes
+          fi
