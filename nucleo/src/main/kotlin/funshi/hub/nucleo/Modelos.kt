@@ -45,6 +45,8 @@ data class VersionInstalada(
     val origen: String = "catalogo",
     val instalada: String = "",
     val migraciones: List<MigracionHecha> = emptyList(),
+    /** Carpeta de la instalacion vieja de la que se importo, o vacio. */
+    val importadaDe: String = "",
 ) {
     fun tieneApp(h: Herramienta): Boolean = apps.containsKey(h.clave)
 }

@@ -80,6 +80,45 @@ class Instalador(
         }
     }
 
+    /**
+     * Pasa la version `id` a `motor`: instala el motor nuevo como otra version
+     * con las mismas apps (en la version que va con ese motor), trae los datos
+     * de la vieja y la deja activa si la vieja lo era. La vieja no se borra,
+     * asi se puede volver si algo no anda.
+     */
+    fun actualizar(
+        catalogo: Catalogo,
+        id: String,
+        motor: MotorCatalogo,
+        avisar: (EventoInstalacion) -> Unit = {},
+        cancelado: () -> Boolean = { false },
+    ): VersionInstalada {
+        val vieja = versiones.leer(id) ?: throw IOException("La versión $id no está instalada")
+        val apps = vieja.apps.keys.mapNotNull { Herramienta.desdeClave(it) }.toSet()
+        val nueva = instalar(planPara(catalogo, motor, apps), avisar, cancelado)
+        Migracion.migrarVersiones(versiones, id, nueva.id)
+        if (versiones.config().versionActiva == id) versiones.activar(nueva.id)
+        return versiones.leer(nueva.id) ?: nueva
+    }
+
+    /**
+     * Importa la instalacion del instalador viejo del motor como una version y,
+     * si se pide, copia sus datos de la raiz compartida a la version nueva. La
+     * instalacion vieja y sus datos no se tocan.
+     */
+    fun importarPrevia(previa: InstalacionPrevia, traerDatos: Boolean = true): VersionInstalada {
+        val nombre = if (previa.version.isNotEmpty()) "${previa.version} (instalada antes)" else "Instalada antes"
+        val v = importarMotor(previa.carpeta, previa.version, nombre)
+            .copy(importadaDe = previa.carpeta.toAbsolutePath().normalize().toString())
+            .also { versiones.guardar(it) }
+        val datos = previa.datos ?: return v
+        if (!traerDatos) return v
+        val r = Migracion.migrar(datos, rutas.version(v.id).home)
+        val conDatos = v.copy(migraciones = v.migraciones + MigracionHecha(ORIGEN_PREVIA, Versiones.ahora(), r.copiados))
+        versiones.guardar(conDatos)
+        return conDatos
+    }
+
     /** Agrega o cambia una app de una version ya instalada (Installs > Apps). */
     fun ponerApp(
         id: String,
@@ -172,6 +211,9 @@ class Instalador(
 
     companion object {
         val CARPETAS_DATOS = listOf("Proyects", "Configuraciones", "Exportaciones", "Toolchains", "Mods")
+
+        /** Lo que queda anotado como origen de los datos traidos de la instalacion vieja. */
+        const val ORIGEN_PREVIA = "instalacion-anterior"
     }
 }
 

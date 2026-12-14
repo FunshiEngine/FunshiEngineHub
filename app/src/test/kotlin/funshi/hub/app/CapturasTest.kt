@@ -15,6 +15,8 @@ import funshi.hub.nucleo.AppFijada
 import funshi.hub.nucleo.Catalogo
 import funshi.hub.nucleo.CatalogoCargado
 import funshi.hub.nucleo.Fuente
+import funshi.hub.nucleo.HubCatalogo
+import funshi.hub.nucleo.InstalacionPrevia
 import funshi.hub.nucleo.Instalador
 import funshi.hub.nucleo.MigracionHecha
 import funshi.hub.nucleo.MotorCatalogo
@@ -38,6 +40,7 @@ import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -131,7 +134,7 @@ class CapturasTest {
         val estado = EstadoHub(
             rutas, CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
             Fuente { error("sin red") }, buscarJdk = { Path.of("/usr/lib/jvm/temurin-17-jdk") }, io = Dispatchers.Unconfined,
-            variableWorkshop = null,
+            variableWorkshop = null, versionHub = "0.1.0", buscarPrevias = { emptyList() },
         )
         estado.ponerCatalogo(CatalogoCargado(catalogo, OrigenCatalogo.RED))
         val rss = javaClass.getResource("/sitio-rss.xml")!!.readText()
@@ -216,7 +219,7 @@ class CapturasTest {
         val estado = EstadoHub(
             RutasHub(Files.createTempDirectory("hub-vacio")), CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
             Fuente { error("sin red") }, buscarJdk = { null }, io = Dispatchers.Unconfined,
-            variableWorkshop = null,
+            variableWorkshop = null, versionHub = "0.1.0", buscarPrevias = { emptyList() },
         )
         estado.ponerCatalogo(CatalogoCargado(null, OrigenCatalogo.NINGUNO, "sin red"))
         capturar("00-sin-versiones") { HubApp(estado) }
@@ -225,6 +228,49 @@ class CapturasTest {
         estado.ponerSitio(SitioCargado(emptyList(), OrigenCatalogo.NINGUNO, "sin red"))
         estado.seccion = Seccion.LEARN
         capturar("00-learn-sin-red") { HubApp(estado) }
+    }
+
+    /** Main como instalador: instalar con un boton, importar lo del instalador viejo y actualizar. */
+    @Test
+    fun ecosistema() {
+        val sha = "0".repeat(64)
+        fun p(n: String) = mapOf("linux-x64" to Paquete("https://example.invalid/$n.tar.gz", sha))
+        val catalogo = Catalogo(
+            motores = listOf(
+                MotorCatalogo(version = "0.7.0-beta", canal = "beta", paquetes = p("m070")),
+                MotorCatalogo(version = "0.6.32", paquetes = p("m0632"), apps = mapOf("ai" to AppFijada("1.2.0"), "mcp" to AppFijada("0.1.1"), "cli" to AppFijada("0.6.2"))),
+            ),
+            apps = mapOf(
+                "ai" to listOf(AppCatalogo("1.2.0", paquetes = p("ai120"))),
+                "mcp" to listOf(AppCatalogo("0.1.1", paquetes = p("mcp011"))),
+                "cli" to listOf(AppCatalogo("0.6.2", paquetes = p("cli062"))),
+            ),
+            hub = HubCatalogo("0.2.0", "https://example.invalid/hub", mapOf("linux-x64" to "https://example.invalid/FunshiHub-0.2.0-linux-x64.deb")),
+        )
+        val casa = Files.createTempDirectory("casa")
+        val previa = InstalacionPrevia(casa.resolve("Desktop/FunshiEngineGL"), "0.6.31", casa.resolve(".local/share/FunshiEngine"))
+
+        fun estado(raiz: Path, previas: List<InstalacionPrevia>) = EstadoHub(
+            RutasHub(raiz), CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
+            Fuente { error("sin red") }, buscarJdk = { Path.of("/usr/lib/jvm/temurin-17-jdk") }, io = Dispatchers.Unconfined,
+            variableWorkshop = null, versionHub = "0.1.0", buscarPrevias = { previas },
+        ).also { it.ponerCatalogo(CatalogoCargado(catalogo, OrigenCatalogo.RED)) }
+
+        val vacio = estado(Files.createTempDirectory("hub-nuevo"), emptyList())
+        assertEquals("0.6.32", vacio.motorRecomendado?.version)
+        capturar("17-main-instalar") { HubApp(vacio) }
+        capturar("18-main-importar") { HubApp(estado(Files.createTempDirectory("hub-previa"), listOf(previa))) }
+
+        val raiz = Files.createTempDirectory("hub-viejo")
+        val rutas = RutasHub(raiz)
+        val v = VersionInstalada(id = "0.6.31", motor = PiezaInstalada("0.6.31", sha), apps = mapOf("ai" to PiezaInstalada("1.2.0", sha)))
+        Versiones(rutas).guardar(v)
+        Instalador(rutas, Fuente { error("sin red") }, Plataforma.LINUX_X64).prepararHome(rutas.version(v.id), v)
+        Versiones(rutas).activar(v.id)
+        val conVersion = estado(raiz, emptyList())
+        assertEquals("0.6.32", conVersion.motorNuevo?.motor?.version)
+        assertEquals("0.2.0", conVersion.hubNuevo?.version)
+        capturar("19-main-actualizar") { HubApp(conVersion) }
     }
 
     /** Imagen de ejemplo para miniaturas y capturas: un degradado con formas. */

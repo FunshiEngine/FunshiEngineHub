@@ -3,6 +3,7 @@ package funshi.hub.app.estado
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import funshi.hub.nucleo.Actualizaciones
 import funshi.hub.nucleo.Catalogo
 import funshi.hub.nucleo.CatalogoCargado
 import funshi.hub.nucleo.CatalogoRemoto
@@ -12,6 +13,8 @@ import funshi.hub.nucleo.EventoInstalacion
 import funshi.hub.nucleo.Fuente
 import funshi.hub.nucleo.FuenteHttp
 import funshi.hub.nucleo.Herramienta
+import funshi.hub.nucleo.HubNuevo
+import funshi.hub.nucleo.InstalacionPrevia
 import funshi.hub.nucleo.Instalador
 import funshi.hub.nucleo.Jdk
 import funshi.hub.nucleo.Lanzamiento
@@ -20,6 +23,7 @@ import funshi.hub.nucleo.AmbitoMod
 import funshi.hub.nucleo.ModInstalado
 import funshi.hub.nucleo.Mods
 import funshi.hub.nucleo.MotorCatalogo
+import funshi.hub.nucleo.MotorNuevo
 import funshi.hub.nucleo.ParteDatos
 import funshi.hub.nucleo.Plataforma
 import funshi.hub.nucleo.PreviaMigracion
@@ -68,6 +72,10 @@ class EstadoHub(
     private val buscarJdk: () -> Path? = { Jdk.buscar(Plataforma.actual()) },
     private val io: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
     variableWorkshop: String? = System.getenv(funshi.hub.nucleo.DireccionWorkshop.VARIABLE),
+    /** Version de este Hub, para avisar cuando sale otra. */
+    val versionHub: String = VersionHub.actual(),
+    /** Busca la instalacion del instalador viejo del motor. */
+    private val buscarPrevias: () -> List<InstalacionPrevia> = { InstalacionPrevia.buscar(Plataforma.actual()) },
 ) {
     private val versionesStore = Versiones(rutas)
     private val instalador = Instalador(rutas, fuente, plataforma)
@@ -100,6 +108,10 @@ class EstadoHub(
     var trabajo by mutableStateOf<Trabajo?>(null)
         private set
     var mensaje by mutableStateOf<String?>(null)
+    /** Instalaciones del instalador viejo del motor que todavia no se importaron. */
+    var previas by mutableStateOf<List<InstalacionPrevia>>(emptyList())
+        private set
+    private var previasBuscadas: List<InstalacionPrevia>? = null
 
     /** Workshop de la web: catalogo, cuenta conectada e instalacion. */
     val web = EstadoWorkshopWeb(
@@ -120,11 +132,31 @@ class EstadoHub(
     val versionActiva: VersionInstalada? get() = versiones.firstOrNull { it.id == activa }
     val catalogoActual: Catalogo? get() = catalogo?.catalogo
 
+    /** El motor estable mas nuevo que se puede instalar en esta plataforma. */
+    val motorRecomendado: MotorCatalogo?
+        get() = catalogoActual?.motoresPara(plataforma)?.firstOrNull { it.canal == "estable" }
+
+    /** Un motor mas nuevo que todas las versiones instaladas. */
+    val motorNuevo: MotorNuevo? get() = catalogoActual?.let { Actualizaciones.motorNuevo(it, versiones, plataforma) }
+
+    /** Una version de Funshi Hub mas nueva que esta. */
+    val hubNuevo: HubNuevo? get() = catalogoActual?.let { Actualizaciones.hubNuevo(it, versionHub, plataforma) }
+
+    /**
+     * Las apps que van con un motor: las que fija su `hub.json`, o CLI, AI y
+     * MCP (lo mismo que ofrecia el instalador del motor) si no fija ninguna.
+     */
+    fun appsRecomendadas(m: MotorCatalogo): Set<Herramienta> =
+        m.apps.keys.mapNotNull { Herramienta.desdeClave(it) }.toSet()
+            .ifEmpty { setOf(Herramienta.CLI, Herramienta.AI, Herramienta.MCP) }
+
     /** Relee el disco. Rapido: se llama despues de cada cambio. */
     fun recargar() {
         versiones = versionesStore.instaladas()
         activa = versionesStore.config().versionActiva
         if (jdk == null) jdk = buscarJdk()
+        val encontradas = previasBuscadas ?: runCatching(buscarPrevias).getOrDefault(emptyList()).also { previasBuscadas = it }
+        previas = InstalacionPrevia.sinImportar(encontradas, versiones)
         val v = versionActiva
         if (v == null) {
             dependencias = emptyList()
@@ -155,7 +187,7 @@ class EstadoHub(
 
     fun cargarCatalogo() {
         alcance.launch {
-            val c = withContext(io) { CatalogoRemoto(rutas, fuente).cargar(versionesStore.config().catalogo.ifBlank { CatalogoRemoto.URL_POR_DEFECTO }) }
+            val c = withContext(io) { CatalogoRemoto(rutas, fuente).cargar(versionesStore.config().catalogo) }
             ponerCatalogo(c)
         }
     }
@@ -198,6 +230,36 @@ class EstadoHub(
             }
             "FunshiEngine ${motor.version} quedó instalado"
         }
+    }
+
+    /** Main sin versiones: instala el motor recomendado con sus apps, sin pasar por Installs. */
+    fun instalarRecomendado() {
+        val m = motorRecomendado ?: return
+        instalar(m, appsRecomendadas(m), m.version, null)
+    }
+
+    /** Pasa la version activa al motor nuevo, con sus datos; la vieja queda en Installs. */
+    fun actualizarMotor() {
+        val c = catalogoActual ?: return
+        val nuevo = motorNuevo?.motor ?: return
+        val v = versionActiva ?: return
+        enSegundoPlano("Actualizando a FunshiEngine ${nuevo.version}", "Preparando") {
+            instalador.actualizar(c, v.id, nuevo, { e -> informar("Actualizando a FunshiEngine ${nuevo.version}", e) }, { cancelarTrabajo })
+            "FunshiEngine ${nuevo.version} quedó instalado con los proyectos de ${v.nombre}. La versión ${v.id} sigue en Installs."
+        }
+    }
+
+    /** Importa la instalacion del instalador viejo y trae sus proyectos. */
+    fun importarPrevia(p: InstalacionPrevia) =
+        enSegundoPlano("Importando FunshiEngine ${p.version}".trimEnd(), "Copiando el motor y los proyectos") {
+            val v = instalador.importarPrevia(p)
+            "Se agregó la versión ${v.id} con los datos que ya tenías"
+        }
+
+    /** Abre en el navegador el instalador del Hub nuevo (o su release). */
+    fun bajarHubNuevo() {
+        val n = hubNuevo ?: return
+        abrirWeb(n.instalador ?: n.pagina.ifEmpty { return })
     }
 
     fun ponerApp(id: String, h: Herramienta) {
