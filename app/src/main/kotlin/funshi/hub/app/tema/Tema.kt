@@ -124,15 +124,18 @@ object TemaHub {
     val aviso = Color(0xFFE0A33A)
 }
 
+private val FormasHub = Shapes(
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(14.dp),
+)
+
 @Composable
 fun TemaHub(oscuro: Boolean = true, acento: Int = TemaHub.ACENTO_POR_DEFECTO, contenido: @Composable () -> Unit) {
+    val esquema = androidx.compose.runtime.remember(oscuro, acento) { TemaHub.esquema(oscuro, acento) }
     MaterialTheme(
-        colorScheme = TemaHub.esquema(oscuro, acento),
-        shapes = Shapes(
-            small = RoundedCornerShape(6.dp),
-            medium = RoundedCornerShape(10.dp),
-            large = RoundedCornerShape(14.dp),
-        ),
+        colorScheme = esquema,
+        shapes = FormasHub,
         content = contenido,
     )
 }

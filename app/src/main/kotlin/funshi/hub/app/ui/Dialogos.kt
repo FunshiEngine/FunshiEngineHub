@@ -104,7 +104,7 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = cerrar,
-        modifier = Modifier.widthIn(min = 560.dp),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
         title = { Text("Agregar versión") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -158,7 +158,7 @@ fun DialogoApps(estado: EstadoHub, id: String, cerrar: () -> Unit) {
     val motor = catalogo?.motor(v.motor.version)
     AlertDialog(
         onDismissRequest = cerrar,
-        modifier = Modifier.widthIn(min = 560.dp),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
         title = { Text("Apps de ${v.nombre}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,7 +224,7 @@ fun DialogoMigrar(estado: EstadoHub, id: String, cerrar: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = cerrar,
-        modifier = Modifier.widthIn(min = 560.dp),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
         title = { Text("Traer datos a ${estado.etiquetaVersion(id)}") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -295,7 +295,7 @@ fun DialogoImportar(estado: EstadoHub, cerrar: () -> Unit) {
     var nombre by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = cerrar,
-        modifier = Modifier.widthIn(min = 560.dp),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
         title = { Text("Importar una carpeta con el motor") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

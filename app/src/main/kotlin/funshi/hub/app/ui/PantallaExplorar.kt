@@ -233,17 +233,37 @@ private fun Lista(estado: EstadoHub, instalar: (ItemWorkshop, VersionWorkshop) -
         p.items.isEmpty() -> Tarjeta(Modifier.fillMaxWidth()) {
             Vacio(Icons.Outlined.Search, "No hay nada con esos filtros", "Probá con otra búsqueda o mostrá también lo que es para otras versiones del motor.")
         }
-        else -> Tarjeta(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TituloBloque(if (p.total == 1) "1 publicación" else "${p.total} publicaciones", Icons.Outlined.Extension)
-                if (web.cargando) {
-                    Spacer(Modifier.width(10.dp))
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        else -> {
+            val diseno = LocalDisenoVentana.current
+            val enGrilla = diseno.explorarGrilla && p.items.size > 1
+            if (enGrilla) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TituloBloque(if (p.total == 1) "1 publicación" else "${p.total} publicaciones", Icons.Outlined.Extension)
+                    if (web.cargando) {
+                        Spacer(Modifier.width(10.dp))
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    }
                 }
-            }
-            p.items.forEachIndexed { i, item ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                FilaPublicacion(estado, item, { web.abrirFicha(item) }, instalar)
+                GrillaAdaptativa(p.items, dosColumnas = true) { item, mod ->
+                    Tarjeta(mod) {
+                        FilaPublicacion(estado, item, { web.abrirFicha(item) }, instalar, compacta = false)
+                    }
+                }
+            } else {
+                Tarjeta(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TituloBloque(if (p.total == 1) "1 publicación" else "${p.total} publicaciones", Icons.Outlined.Extension)
+                        if (web.cargando) {
+                            Spacer(Modifier.width(10.dp))
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        }
+                    }
+                    val compacta = diseno.filaApilada
+                    p.items.forEachIndexed { i, item ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        FilaPublicacion(estado, item, { web.abrirFicha(item) }, instalar, compacta = compacta)
+                    }
+                }
             }
         }
     }
@@ -258,23 +278,61 @@ private fun Miniatura(web: EstadoWorkshopWeb, url: String?, modifier: Modifier) 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilaPublicacion(estado: EstadoHub, item: ItemWorkshop, abrir: () -> Unit, instalar: (ItemWorkshop, VersionWorkshop) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = abrir).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Miniatura(estado.web, item.miniaturaUrl, Modifier.width(144.dp).aspectRatio(16f / 9f))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(item.titulo, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                item.ultima?.let { Etiqueta(it.version) }
-                if (!item.esMod) Etiqueta(TipoWorkshop.entries.firstOrNull { it.clave == item.tipo }?.nombre ?: item.tipo)
+private fun FilaPublicacion(
+    estado: EstadoHub,
+    item: ItemWorkshop,
+    abrir: () -> Unit,
+    instalar: (ItemWorkshop, VersionWorkshop) -> Unit,
+    compacta: Boolean = false,
+) {
+    if (compacta) {
+        Column(
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = abrir).padding(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Miniatura(estado.web, item.miniaturaUrl, Modifier.width(116.dp).aspectRatio(16f / 9f))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(item.titulo, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        item.ultima?.let { Etiqueta(it.version) }
+                        if (!item.esMod) Etiqueta(TipoWorkshop.entries.firstOrNull { it.clave == item.tipo }?.nombre ?: item.tipo)
+                    }
+                    TextoSecundario("${item.creador.nombre} · ${descargas(item.descargas)} · ${precio(item)}")
+                    EstadoPublicacion(estado, item)
+                }
             }
             if (item.resumen.isNotEmpty()) Text(item.resumen, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            TextoSecundario("${item.creador.nombre} · ${descargas(item.descargas)} · ${precio(item)}")
-            EstadoPublicacion(estado, item)
+            AccionPublicacion(estado, item, item.ultima, instalar)
         }
-        Spacer(Modifier.width(12.dp))
-        AccionPublicacion(estado, item, item.ultima, instalar)
+    } else {
+        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = abrir).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Miniatura(estado.web, item.miniaturaUrl, Modifier.width(144.dp).aspectRatio(16f / 9f))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(item.titulo, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    item.ultima?.let { Etiqueta(it.version) }
+                    if (!item.esMod) Etiqueta(TipoWorkshop.entries.firstOrNull { it.clave == item.tipo }?.nombre ?: item.tipo)
+                }
+                if (item.resumen.isNotEmpty()) Text(item.resumen, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                TextoSecundario("${item.creador.nombre} · ${descargas(item.descargas)} · ${precio(item)}")
+                EstadoPublicacion(estado, item)
+            }
+            Spacer(Modifier.width(12.dp))
+            AccionPublicacion(estado, item, item.ultima, instalar)
+        }
     }
 }
 
@@ -354,23 +412,30 @@ private fun VistaFicha(estado: EstadoHub, instalar: (ItemWorkshop, VersionWorksh
         Text("Volver a Explorar")
     }
     Tarjeta(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(f.titulo, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    f.ultima?.let { Etiqueta(it.version) }
+        FilaAdaptativa(
+            principal = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(f.titulo, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        f.ultima?.let { Etiqueta(it.version) }
+                    }
+                    TextoSecundario("De ${f.creador.nombre} · ${descargas(f.descargas)} · ${precio(item)}")
+                    EstadoPublicacion(estado, item)
                 }
-                TextoSecundario("De ${f.creador.nombre} · ${descargas(f.descargas)} · ${precio(item)}")
-                EstadoPublicacion(estado, item)
-            }
-            Spacer(Modifier.width(12.dp))
-            AccionPublicacion(estado, item, f.ultima, instalar)
-        }
+            },
+            acciones = {
+                AccionPublicacion(estado, item, f.ultima, instalar)
+            },
+        )
         val capturas = f.capturas.map { it.url }.ifEmpty { listOfNotNull(f.miniaturaUrl) }
         if (capturas.isNotEmpty()) {
             Miniatura(web, capturas.first(), Modifier.widthIn(max = 720.dp).fillMaxWidth().aspectRatio(16f / 9f))
             if (capturas.size > 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (c in capturas.drop(1).take(4)) Miniatura(web, c, Modifier.width(150.dp).aspectRatio(16f / 9f))
                 }
             }

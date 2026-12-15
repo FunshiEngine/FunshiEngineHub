@@ -11,7 +11,7 @@ namespace funshi::hub {
 
 namespace fs = std::filesystem;
 
-enum class Herramienta { Motor, Cli, Mcp };
+enum class Herramienta { Motor, Ai, Cli, Mcp };
 
 std::optional<Herramienta> herramientaDesde(const std::string& clave);
 const char* nombreVisible(Herramienta h);

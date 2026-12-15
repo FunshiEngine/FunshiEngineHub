@@ -3,6 +3,7 @@ package funshi.hub.app.estado
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import funshi.hub.nucleo.AccesosDirectos
 import funshi.hub.nucleo.Actualizaciones
 import funshi.hub.nucleo.Catalogo
 import funshi.hub.nucleo.CatalogoCargado
@@ -76,9 +77,11 @@ class EstadoHub(
     val versionHub: String = VersionHub.actual(),
     /** Busca la instalacion del instalador viejo del motor. */
     private val buscarPrevias: () -> List<InstalacionPrevia> = { InstalacionPrevia.buscar(Plataforma.actual()) },
+    /** Accesos directos en el escritorio para las apps principales (FunshiEngineGL y FunshiEngineAI). */
+    private val accesos: AccesosDirectos = AccesosDirectos.delSistema(rutas, plataforma),
 ) {
     private val versionesStore = Versiones(rutas)
-    private val instalador = Instalador(rutas, fuente, plataforma)
+    private val instalador = Instalador(rutas, fuente, plataforma, accesos = accesos)
 
     var seccion by mutableStateOf(Seccion.MAIN)
     var versiones by mutableStateOf<List<VersionInstalada>>(emptyList())
@@ -183,6 +186,16 @@ class EstadoHub(
                 for (p in proyectos) put(p.carpeta, Mods.paquetes(Mods.carpetaProyecto(p.carpeta)).size)
             }
         }
+        sincronizarAccesos()
+    }
+
+    private fun sincronizarAccesos() {
+        alcance.launch(io) {
+            try {
+                accesos.sincronizar(versionesStore)
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     fun cargarCatalogo() {
@@ -216,6 +229,7 @@ class EstadoHub(
 
     fun eliminar(id: String) = enSegundoPlano("Eliminando la versión $id", "Borrando archivos") {
         versionesStore.eliminar(id)
+        accesos.sincronizar(versionesStore)
         "Se eliminó la versión $id"
     }
 
@@ -369,6 +383,13 @@ class EstadoHub(
         runCatching {
             Lanzamiento.abrir(rutas.version(v.id), args = args, plataforma = plataforma, log = rutas.logs.resolve("motor-${v.id}.log"))
         }.onFailure { mensaje = it.message ?: "No se pudo abrir el motor" }
+    }
+
+    fun abrirApp(h: Herramienta) {
+        val v = versionActiva ?: return
+        runCatching {
+            Lanzamiento.abrir(rutas.version(v.id), h = h, plataforma = plataforma, log = rutas.logs.resolve("${h.clave}-${v.id}.log"))
+        }.onFailure { mensaje = it.message ?: "No se pudo abrir ${h.nombre}" }
     }
 
     fun abrirCarpeta(p: Path) {

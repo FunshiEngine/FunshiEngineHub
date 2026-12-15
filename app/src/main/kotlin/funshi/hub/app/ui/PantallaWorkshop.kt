@@ -112,13 +112,11 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
                     Spacer(Modifier.width(8.dp))
                     Text("Carpeta Mods")
                 }
-                Spacer(Modifier.width(10.dp))
                 Button(onClick = { estado.agregarMods(elegirMods()) }) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Agregar mods")
                 }
-                Spacer(Modifier.width(10.dp))
             }
             BotonCuenta(estado.web, inicio.menuCuenta)
         }
@@ -175,8 +173,8 @@ fun PantallaWorkshop(estado: EstadoHub, inicio: InicioWorkshop = InicioWorkshop(
             if (proyecto == null) "esta versión" else "este proyecto",
         )
 
-        val activos = estado.mods.filter { it.activo }
-        val apagados = estado.mods.filter { !it.activo }
+        val activos = remember(estado.mods) { estado.mods.filter { it.activo } }
+        val apagados = remember(estado.mods) { estado.mods.filter { !it.activo } }
         if (activos.isNotEmpty()) {
             Tarjeta(Modifier.fillMaxWidth()) {
                 TituloBloque("Mods de $donde", Icons.Outlined.Extension)
@@ -297,6 +295,7 @@ private fun ChipAmbito(texto: String, cuenta: Int, elegido: Boolean, elegir: () 
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilaMod(m: ModInstalado, alternar: () -> Unit, quitar: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -307,44 +306,54 @@ private fun FilaMod(m: ModInstalado, alternar: () -> Unit, quitar: () -> Unit) {
         m.avisos.isNotEmpty() -> Icons.Outlined.WarningAmber to TemaHub.aviso
         else -> Icons.Outlined.CheckCircle to TemaHub.bien
     }
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(icono, null, Modifier.padding(top = 2.dp).size(20.dp), tint = color)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(man?.nombre ?: m.paquete.archivo.fileName.toString(), fontWeight = FontWeight.SemiBold)
-                if (man != null) Etiqueta(man.version)
-                if (m.activo && !m.seCarga) Etiqueta("No se carga", cs.error)
-            }
-            TextoSecundario(
-                buildString {
-                    if (man != null) {
-                        append(man.id)
-                        if (man.autor.isNotEmpty()) append(" · ${man.autor}")
-                    } else {
-                        append("Archivo")
+    FilaAdaptativa(
+        principal = {
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(icono, null, Modifier.padding(top = 2.dp).size(20.dp), tint = color)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(man?.nombre ?: m.paquete.archivo.fileName.toString(), fontWeight = FontWeight.SemiBold)
+                        if (man != null) Etiqueta(man.version)
+                        if (m.activo && !m.seCarga) Etiqueta("No se carga", cs.error)
                     }
-                    append(" · ${EstadoHub.megas(m.paquete.bytes)}")
-                },
-            )
-            if (man != null && man.descripcion.isNotEmpty()) {
-                Text(man.descripcion, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    TextoSecundario(
+                        buildString {
+                            if (man != null) {
+                                append(man.id)
+                                if (man.autor.isNotEmpty()) append(" · ${man.autor}")
+                            } else {
+                                append("Archivo")
+                            }
+                            append(" · ${EstadoHub.megas(m.paquete.bytes)}")
+                        },
+                    )
+                    if (man != null && man.descripcion.isNotEmpty()) {
+                        Text(man.descripcion, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    }
+                    for (a in m.avisos) {
+                        Text(
+                            a.texto,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (a.gravedad == GravedadAviso.ERROR) cs.error else TemaHub.aviso,
+                        )
+                    }
+                }
             }
-            for (a in m.avisos) {
-                Text(
-                    a.texto,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (a.gravedad == GravedadAviso.ERROR) cs.error else TemaHub.aviso,
-                )
+        },
+        acciones = {
+            if (man != null) {
+                TextButton(onClick = alternar, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text(if (m.activo) "Desactivar" else "Activar")
+                }
             }
-        }
-        if (man != null) {
-            TextButton(onClick = alternar, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Text(if (m.activo) "Desactivar" else "Activar")
-            }
-        }
-        TextButton(onClick = quitar, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Quitar") }
-    }
+            TextButton(onClick = quitar, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Quitar") }
+        },
+    )
 }
 
 /** Selector de archivos del sistema, filtrado a `.fmod`. */

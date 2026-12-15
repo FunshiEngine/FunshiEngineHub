@@ -10,6 +10,7 @@ import funshi.hub.app.estado.Seccion
 import funshi.hub.app.tema.TemaHub
 import funshi.hub.app.ui.DialogoInstalls
 import funshi.hub.app.ui.InicioWorkshop
+import funshi.hub.nucleo.AccesosDirectos
 import funshi.hub.nucleo.AppCatalogo
 import funshi.hub.nucleo.AppFijada
 import funshi.hub.nucleo.Catalogo
@@ -135,6 +136,7 @@ class CapturasTest {
             rutas, CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
             Fuente { error("sin red") }, buscarJdk = { Path.of("/usr/lib/jvm/temurin-17-jdk") }, io = Dispatchers.Unconfined,
             variableWorkshop = null, versionHub = "0.1.0", buscarPrevias = { emptyList() },
+            accesos = AccesosDirectos.desactivado(rutas),
         )
         estado.ponerCatalogo(CatalogoCargado(catalogo, OrigenCatalogo.RED))
         val rss = javaClass.getResource("/sitio-rss.xml")!!.readText()
@@ -216,10 +218,12 @@ class CapturasTest {
 
     @Test
     fun sinVersiones() {
+        val rutas = RutasHub(Files.createTempDirectory("hub-vacio"))
         val estado = EstadoHub(
-            RutasHub(Files.createTempDirectory("hub-vacio")), CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
+            rutas, CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
             Fuente { error("sin red") }, buscarJdk = { null }, io = Dispatchers.Unconfined,
             variableWorkshop = null, versionHub = "0.1.0", buscarPrevias = { emptyList() },
+            accesos = AccesosDirectos.desactivado(rutas),
         )
         estado.ponerCatalogo(CatalogoCargado(null, OrigenCatalogo.NINGUNO, "sin red"))
         capturar("00-sin-versiones") { HubApp(estado) }
@@ -250,11 +254,15 @@ class CapturasTest {
         val casa = Files.createTempDirectory("casa")
         val previa = InstalacionPrevia(casa.resolve("Desktop/FunshiEngineGL"), "0.6.31", casa.resolve(".local/share/FunshiEngine"))
 
-        fun estado(raiz: Path, previas: List<InstalacionPrevia>) = EstadoHub(
-            RutasHub(raiz), CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
-            Fuente { error("sin red") }, buscarJdk = { Path.of("/usr/lib/jvm/temurin-17-jdk") }, io = Dispatchers.Unconfined,
-            variableWorkshop = null, versionHub = "0.1.0", buscarPrevias = { previas },
-        ).also { it.ponerCatalogo(CatalogoCargado(catalogo, OrigenCatalogo.RED)) }
+        fun estado(raiz: Path, previas: List<InstalacionPrevia>): EstadoHub {
+            val rutas = RutasHub(raiz)
+            return EstadoHub(
+                rutas, CoroutineScope(Dispatchers.Unconfined), Plataforma.LINUX_X64,
+                Fuente { error("sin red") }, buscarJdk = { Path.of("/usr/lib/jvm/temurin-17-jdk") }, io = Dispatchers.Unconfined,
+                variableWorkshop = null, versionHub = "0.1.0", buscarPrevias = { previas },
+                accesos = AccesosDirectos.desactivado(rutas),
+            ).also { it.ponerCatalogo(CatalogoCargado(catalogo, OrigenCatalogo.RED)) }
+        }
 
         val vacio = estado(Files.createTempDirectory("hub-nuevo"), emptyList())
         assertEquals("0.6.32", vacio.motorRecomendado?.version)
@@ -364,5 +372,21 @@ class CapturasTest {
         web.conectando = false
         web.base = null
         capturar("24-explorar-sin-direccion") { HubApp(estado) }
+    }
+
+    @Test
+    fun responsiva() {
+        val estado = hubDeEjemplo()
+        estado.seccion = Seccion.MAIN
+        capturar("25-main-1920", ancho = 1920, alto = 1040) { HubApp(estado) }
+        capturar("26-main-720", ancho = 720, alto = 760) { HubApp(estado) }
+        estado.seccion = Seccion.WEB
+        capturar("27-web-1920", ancho = 1920, alto = 1040) { HubApp(estado) }
+        capturar("28-web-720", ancho = 720, alto = 900) { HubApp(estado) }
+        estado.seccion = Seccion.LEARN
+        capturar("29-learn-1920", ancho = 1920, alto = 1040) { HubApp(estado) }
+        estado.seccion = Seccion.INSTALLS
+        capturar("30-installs-1920", ancho = 1920, alto = 1040) { HubApp(estado) }
+        capturar("31-installs-720", ancho = 720, alto = 820) { HubApp(estado) }
     }
 }

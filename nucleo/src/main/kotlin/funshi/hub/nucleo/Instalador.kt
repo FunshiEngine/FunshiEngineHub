@@ -27,6 +27,7 @@ class Instalador(
     private val fuente: Fuente = FuenteHttp(),
     private val plataforma: Plataforma = Plataforma.actual(),
     private val enlaces: Enlaces = Enlaces(plataforma),
+    private val accesos: AccesosDirectos? = null,
 ) {
     private val versiones = Versiones(rutas)
 
@@ -72,6 +73,7 @@ class Instalador(
             Files.move(temporal.raiz, definitiva.raiz)
             prepararHome(definitiva, v)
             if (versiones.config().versionActiva.isEmpty()) versiones.activar(id)
+            accesos?.sincronizar(versiones)
             avisar(EventoInstalacion.Lista(v))
             return v
         } catch (e: Throwable) {
@@ -98,6 +100,7 @@ class Instalador(
         val nueva = instalar(planPara(catalogo, motor, apps), avisar, cancelado)
         Migracion.migrarVersiones(versiones, id, nueva.id)
         if (versiones.config().versionActiva == id) versiones.activar(nueva.id)
+        accesos?.sincronizar(versiones)
         return versiones.leer(nueva.id) ?: nueva
     }
 
@@ -136,6 +139,7 @@ class Instalador(
         val nueva = v.copy(apps = v.apps + (h.clave to PiezaInstalada(app.version, p.sha256)))
         versiones.guardar(nueva)
         Registro.escribir(carpeta, Registro.para(h, app.version, carpeta, plataforma), h)
+        accesos?.sincronizar(versiones)
         return nueva
     }
 
@@ -145,7 +149,10 @@ class Instalador(
         val carpeta = rutas.version(id)
         Archivos.borrarArbol(h.carpetaEn(carpeta))
         Registro.quitar(carpeta, h)
-        return v.copy(apps = v.apps - h.clave).also { versiones.guardar(it) }
+        return v.copy(apps = v.apps - h.clave).also {
+            versiones.guardar(it)
+            accesos?.sincronizar(versiones)
+        }
     }
 
     /**
@@ -169,6 +176,7 @@ class Instalador(
             Files.move(temporal.raiz, rutas.version(id).raiz)
             prepararHome(rutas.version(id), v)
             if (versiones.config().versionActiva.isEmpty()) versiones.activar(id)
+            accesos?.sincronizar(versiones)
             return v
         } catch (e: Throwable) {
             Archivos.borrarArbol(temporal.raiz)

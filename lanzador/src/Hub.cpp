@@ -12,6 +12,7 @@ namespace funshi::hub {
 
 std::optional<Herramienta> herramientaDesde(const std::string& clave) {
     if (clave == "engine") return Herramienta::Motor;
+    if (clave == "ai") return Herramienta::Ai;
     if (clave == "cli") return Herramienta::Cli;
     if (clave == "mcp") return Herramienta::Mcp;
     return std::nullopt;
@@ -20,6 +21,7 @@ std::optional<Herramienta> herramientaDesde(const std::string& clave) {
 const char* nombreVisible(Herramienta h) {
     switch (h) {
         case Herramienta::Motor: return "FunshiEngine";
+        case Herramienta::Ai: return "FunshiEngineAI";
         case Herramienta::Cli: return "FunshiEngineCLI";
         case Herramienta::Mcp: return "FunshiEngineMCP";
     }
@@ -30,6 +32,9 @@ fs::path rutaEjecutable(Herramienta h, bool windows) {
     const char* ext = windows ? ".exe" : "";
     switch (h) {
         case Herramienta::Motor: return fs::path("motor") / (std::string("FunshiEngineGL") + ext);
+        case Herramienta::Ai:
+            return windows ? (fs::path("apps") / "FunshiEngineAI" / "FunshiEngineAI.exe")
+                           : (fs::path("apps") / "FunshiEngineAI" / "bin" / "FunshiEngineAI");
         case Herramienta::Cli: return fs::path("apps") / "FunshiEngineCLI" / (std::string("FunshiCLI") + ext);
         case Herramienta::Mcp: return fs::path("apps") / "FunshiEngineMCP" / (std::string("FunshiMCP") + ext);
     }
