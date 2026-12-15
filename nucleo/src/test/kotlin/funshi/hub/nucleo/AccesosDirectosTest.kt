@@ -81,7 +81,7 @@ class AccesosDirectosTest {
         val textoGl = glDesktop.readText()
         assertTrue(textoGl.contains(AccesosDirectos.MARCA_LINUX))
         assertTrue(textoGl.contains("Name=FunshiEngineGL"))
-        assertTrue(textoGl.contains("Exec=\"${glBin.toAbsolutePath().normalize()}\" %f"))
+        assertTrue(textoGl.contains("Exec=\"${AccesosDirectos.escaparExecDesktop(glBin.toAbsolutePath().normalize().toString())}\" %f"))
         assertTrue(textoGl.contains("Icon=${rutas.version("0.6.33").motor.resolve("Imagenes/logo_256.png").toAbsolutePath().normalize()}"))
         assertTrue(textoGl.contains("StartupWMClass=FunshiEngineGL"))
 
@@ -92,7 +92,7 @@ class AccesosDirectosTest {
 
         val textoAi = aiDesktop.readText()
         assertTrue(textoAi.contains("Name=FunshiEngineAI"))
-        assertTrue(textoAi.contains("Exec=\"${aiBin.toAbsolutePath().normalize()}\" %U"))
+        assertTrue(textoAi.contains("Exec=\"${AccesosDirectos.escaparExecDesktop(aiBin.toAbsolutePath().normalize().toString())}\" %U"))
         assertTrue(textoAi.contains("Icon=${rutas.version("0.6.33").apps.resolve("FunshiEngineAI/lib/FunshiEngineAI.png").toAbsolutePath().normalize()}"))
         assertTrue(textoAi.contains("StartupWMClass=app-MainKt"))
 
@@ -153,7 +153,7 @@ class AccesosDirectosTest {
         AccesosDirectos(rutas, Plataforma.LINUX_X64, escritorio, null) { true }.sincronizar(vs)
 
         val texto = escritorio.resolve("FunshiEngineGL.desktop").readText()
-        assertTrue(texto.contains("Exec=\"${nativo.toAbsolutePath().normalize()}\" %f"))
+        assertTrue(texto.contains("Exec=\"${AccesosDirectos.escaparExecDesktop(nativo.toAbsolutePath().normalize().toString())}\" %f"))
         assertFalse(Files.exists(rutas.bin.resolve("FunshiEngineGL")))
     }
 
