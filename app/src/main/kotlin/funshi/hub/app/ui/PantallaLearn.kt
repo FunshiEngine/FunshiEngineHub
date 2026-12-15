@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,8 +43,8 @@ fun PantallaLearn(estado: EstadoHub) {
             BotonWeb(estado, EstadoHub.DOCS, "Abrir la documentación")
         }
         AvisoSitio(sitio)
-        val secciones = sitio?.guiasPorSeccion().orEmpty()
-        if (secciones.isEmpty()) {
+        val lista = remember(sitio) { sitio?.guiasPorSeccion().orEmpty().entries.toList() }
+        if (lista.isEmpty()) {
             Tarjeta(Modifier.fillMaxWidth()) {
                 Vacio(
                     Icons.Outlined.School,
@@ -53,14 +54,50 @@ fun PantallaLearn(estado: EstadoHub) {
             }
             return@Column
         }
-        for ((seccion, guias) in secciones) {
-            Tarjeta(Modifier.fillMaxWidth()) {
-                TituloBloque(seccion)
-                guias.forEachIndexed { i, g ->
-                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    FilaEnlace(estado, g)
+        if (LocalDisenoVentana.current.grillaAmplia && lista.size > 1) {
+            val (izquierda, derecha) = remember(lista) {
+                val izq = mutableListOf<Map.Entry<String, List<EntradaSitio>>>()
+                val der = mutableListOf<Map.Entry<String, List<EntradaSitio>>>()
+                var pesoIzq = 0
+                var pesoDer = 0
+                for (entrada in lista) {
+                    val peso = entrada.value.size + 1
+                    if (pesoIzq <= pesoDer) {
+                        izq += entrada
+                        pesoIzq += peso
+                    } else {
+                        der += entrada
+                        pesoDer += peso
+                    }
                 }
+                izq to der
             }
+            DosColumnasAdaptativas(
+                enDosColumnas = true,
+                izquierda = { mod ->
+                    Column(mod, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        for ((seccion, guias) in izquierda) TarjetaSeccionLearn(estado, seccion, guias)
+                    }
+                },
+                derecha = { mod ->
+                    Column(mod, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        for ((seccion, guias) in derecha) TarjetaSeccionLearn(estado, seccion, guias)
+                    }
+                },
+            )
+        } else {
+            for ((seccion, guias) in lista) TarjetaSeccionLearn(estado, seccion, guias)
+        }
+    }
+}
+
+@Composable
+private fun TarjetaSeccionLearn(estado: EstadoHub, seccion: String, guias: List<EntradaSitio>) {
+    Tarjeta(Modifier.fillMaxWidth()) {
+        TituloBloque(seccion)
+        guias.forEachIndexed { i, g ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            FilaEnlace(estado, g)
         }
     }
 }

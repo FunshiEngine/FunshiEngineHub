@@ -28,8 +28,8 @@ function(funshi_lanzador nombre herramienta)
   if(MINGW)
     target_link_options(${nombre} PRIVATE -municode)
   endif()
-  if(WIN32 AND herramienta STREQUAL "engine")
-    # El motor es una app de ventana: sin consola al abrirlo con doble clic.
+  if(WIN32 AND (herramienta STREQUAL "engine" OR herramienta STREQUAL "ai"))
+    # El motor y FunshiEngineAI son apps de ventana: sin consola al abrirlas con doble clic.
     set_target_properties(${nombre} PROPERTIES WIN32_EXECUTABLE ON)
     target_compile_definitions(${nombre} PRIVATE FUNSHI_LANZADOR_VENTANA=1)
   endif()
@@ -37,6 +37,7 @@ function(funshi_lanzador nombre herramienta)
 endfunction()
 
 funshi_lanzador(FunshiEngine engine)
+funshi_lanzador(FunshiEngineAI ai)
 funshi_lanzador(FunshiCLI cli)
 funshi_lanzador(FunshiMCP mcp)
 
@@ -46,7 +47,8 @@ if(BUILD_TESTING)
   target_link_libraries(pruebas_lanzador PRIVATE lanzador_nucleo)
   target_compile_definitions(pruebas_lanzador PRIVATE
     FUNSHI_LANZADOR_CLI="$<TARGET_FILE:FunshiCLI>"
+    FUNSHI_LANZADOR_AI="$<TARGET_FILE:FunshiEngineAI>"
     FUNSHI_LANZADOR_MOTOR="$<TARGET_FILE:FunshiEngine>")
-  add_dependencies(pruebas_lanzador FunshiCLI FunshiEngine)
+  add_dependencies(pruebas_lanzador FunshiCLI FunshiEngineAI FunshiEngine)
   add_test(NAME lanzador COMMAND pruebas_lanzador)
 endif()

@@ -50,7 +50,7 @@ static int correr(const std::vector<std::string>& args) {
     for (const auto& v : hub::variablesQuePisan()) plat::quitarVariable(v);
     plat::ponerVariable("FUNSHI_HOME", plat::utf8(version.home()));
 
-    const bool esperar = herramienta != hub::Herramienta::Motor;
+    const bool esperar = herramienta != hub::Herramienta::Motor && herramienta != hub::Herramienta::Ai;
     int codigo = plat::lanzar(exe, pedido.args, esperar);
     if (codigo == -1) {
         plat::mostrarError(titulo, "No se pudo abrir " + plat::utf8(exe), ventana);

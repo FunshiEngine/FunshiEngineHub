@@ -168,6 +168,15 @@ static void pruebaEjecutable(const fs::path& base) {
                                   "' 2>&1; echo \"SALIDA=$?\"");
     VERIFICAR(sinMotor.find("no esta instalado") != std::string::npos);
     VERIFICAR(sinMotor.find("SALIDA=2") != std::string::npos);
+
+    // FunshiEngineAI tambien abre con el FUNSHI_HOME de la version activa.
+    fs::path ai = raiz / "v" / "0.6.31" / "apps" / "FunshiEngineAI" / "bin" / "FunshiEngineAI";
+    escribir(ai, "#!/bin/sh\necho \"AI_HOME=$FUNSHI_HOME\"\nexit 0\n");
+    fs::permissions(ai, fs::perms::owner_all);
+    std::string salidaAi = correr("FUNSHI_HUB_HOME='" + raiz.string() + "' '" + std::string(FUNSHI_LANZADOR_AI) +
+                                  "'; echo \"SALIDA=$?\"");
+    VERIFICAR(salidaAi.find("AI_HOME=" + (raiz / "v" / "0.6.31" / "home").string() + "\n") != std::string::npos);
+    VERIFICAR(salidaAi.find("SALIDA=0") != std::string::npos);
 }
 #endif
 

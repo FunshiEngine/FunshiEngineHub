@@ -3,6 +3,8 @@ package funshi.hub.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +46,7 @@ import funshi.hub.app.estado.Seccion
 import funshi.hub.app.tema.TemaHub
 import funshi.hub.nucleo.Dependencia
 import funshi.hub.nucleo.EstadoDependencia
+import funshi.hub.nucleo.Herramienta
 import funshi.hub.nucleo.InstalacionPrevia
 
 /**
@@ -63,57 +66,68 @@ fun PantallaMain(estado: EstadoHub) {
         AvisosActualizacion(estado)
 
         Tarjeta(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Versión", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    SelectorVersion(estado)
-                    TextoSecundario("Motor ${v.motor.version} · datos propios en la carpeta de esta versión")
-                }
-                OutlinedButton(onClick = { estado.abrirCarpeta(estado.rutas.version(v.id).datos) }) {
-                    Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Datos")
-                }
-                Spacer(Modifier.width(10.dp))
-                Button(onClick = { estado.abrirMotor() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
-                    Icon(Icons.Outlined.PlayArrow, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Abrir FunshiEngine", fontWeight = FontWeight.SemiBold)
-                }
-            }
+            FilaAdaptativa(
+                apilada = LocalDisenoVentana.current.versionApilada,
+                principal = {
+                    Column {
+                        Text("Versión", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        SelectorVersion(estado)
+                        TextoSecundario("Motor ${v.motor.version} · datos propios en la carpeta de esta versión")
+                    }
+                },
+                acciones = {
+                    OutlinedButton(onClick = { estado.abrirCarpeta(estado.rutas.version(v.id).datos) }) {
+                        Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Datos")
+                    }
+                    Button(onClick = { estado.abrirMotor() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
+                        Icon(Icons.Outlined.PlayArrow, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Abrir FunshiEngine", fontWeight = FontWeight.SemiBold)
+                    }
+                },
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Tarjeta(Modifier.weight(1.4f)) {
-                TituloBloque("Proyectos", Icons.Outlined.ViewInAr)
-                if (estado.proyectos.isEmpty()) {
-                    TextoSecundario("Esta versión no tiene proyectos todavía. Crealos desde el motor, o traelos de otra versión en Installs.")
-                }
-                estado.proyectos.forEachIndexed { i, p ->
-                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(p.nombre, fontWeight = FontWeight.Medium)
-                            TextoSecundario(
-                                buildString {
-                                    append(fechaCorta(p.modificado))
-                                    if (p.motor.isNotEmpty() && p.motor != v.motor.version) append(" · guardado con ${p.motor}")
-                                },
-                            )
+        DosColumnasAdaptativas(
+            pesoIzquierda = 1.4f,
+            pesoDerecha = 1f,
+            izquierda = { mod ->
+                Tarjeta(mod) {
+                    TituloBloque("Proyectos", Icons.Outlined.ViewInAr)
+                    if (estado.proyectos.isEmpty()) {
+                        TextoSecundario("Esta versión no tiene proyectos todavía. Crealos desde el motor, o traelos de otra versión en Installs.")
+                    }
+                    estado.proyectos.forEachIndexed { i, p ->
+                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(p.nombre, fontWeight = FontWeight.Medium)
+                                TextoSecundario(
+                                    buildString {
+                                        append(fechaCorta(p.modificado))
+                                        if (p.motor.isNotEmpty() && p.motor != v.motor.version) append(" · guardado con ${p.motor}")
+                                    },
+                                )
+                            }
+                            TextButton(onClick = { estado.abrirMotor(p) }) { Text("Abrir") }
                         }
-                        TextButton(onClick = { estado.abrirMotor(p) }) { Text("Abrir") }
                     }
                 }
-            }
-            Tarjeta(Modifier.weight(1f)) {
-                TituloBloque("Dependencias", Icons.Outlined.Extension)
-                estado.dependencias.forEach { FilaDependencia(estado, v.id, it) }
-            }
-        }
+            },
+            derecha = { mod ->
+                Tarjeta(mod) {
+                    TituloBloque("Dependencias", Icons.Outlined.Extension)
+                    estado.dependencias.forEach { FilaDependencia(estado, v.id, it) }
+                }
+            },
+        )
     }
 }
 
 /** Sin versiones: instalar el motor recomendado con un boton, o elegir en Installs. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InicioSinVersiones(estado: EstadoHub) {
     val m = estado.motorRecomendado
@@ -128,7 +142,11 @@ private fun InicioSinVersiones(estado: EstadoHub) {
     }
     Tarjeta(Modifier.fillMaxWidth()) {
         Vacio(Icons.Outlined.Inventory2, "Todavía no hay una versión de FunshiEngine", texto) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (m != null) {
                     Button(onClick = { estado.instalarRecomendado() }, enabled = estado.trabajo == null) {
                         Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
@@ -152,23 +170,28 @@ private fun enLista(nombres: List<String>): String =
 @Composable
 private fun TarjetaPrevia(estado: EstadoHub, p: InstalacionPrevia) {
     Tarjeta(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Inventory2, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (p.version.isNotEmpty()) "Tenés FunshiEngine ${p.version} del instalador anterior"
-                    else "Tenés FunshiEngine del instalador anterior",
-                    fontWeight = FontWeight.Medium,
-                )
-                TextoSecundario(
-                    "Se copia como una versión del Hub" + (if (p.datos != null) ", con tus proyectos" else "") +
-                        ". La instalación anterior no se toca. ${p.carpeta}",
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Button(onClick = { estado.importarPrevia(p) }, enabled = estado.trabajo == null) { Text("Importar") }
-        }
+        FilaAdaptativa(
+            principal = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Inventory2, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (p.version.isNotEmpty()) "Tenés FunshiEngine ${p.version} del instalador anterior"
+                            else "Tenés FunshiEngine del instalador anterior",
+                            fontWeight = FontWeight.Medium,
+                        )
+                        TextoSecundario(
+                            "Se copia como una versión del Hub" + (if (p.datos != null) ", con tus proyectos" else "") +
+                                ". La instalación anterior no se toca. ${p.carpeta}",
+                        )
+                    }
+                }
+            },
+            acciones = {
+                Button(onClick = { estado.importarPrevia(p) }, enabled = estado.trabajo == null) { Text("Importar") }
+            },
+        )
     }
 }
 
@@ -195,16 +218,21 @@ private fun AvisosActualizacion(estado: EstadoHub) {
 @Composable
 private fun AvisoNuevo(titulo: String, texto: String, boton: String, enabled: Boolean = true, accion: () -> Unit) {
     Tarjeta(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Update, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(titulo, fontWeight = FontWeight.Medium)
-                TextoSecundario(texto)
-            }
-            Spacer(Modifier.width(12.dp))
-            Button(onClick = accion, enabled = enabled) { Text(boton) }
-        }
+        FilaAdaptativa(
+            principal = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Update, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(titulo, fontWeight = FontWeight.Medium)
+                        TextoSecundario(texto)
+                    }
+                }
+            },
+            acciones = {
+                Button(onClick = accion, enabled = enabled) { Text(boton) }
+            },
+        )
     }
 }
 
@@ -249,6 +277,9 @@ private fun FilaDependencia(estado: EstadoHub, id: String, d: Dependencia) {
         }
         val h = d.herramienta
         val ocupado = estado.trabajo != null
+        if (h == Herramienta.AI && (d.estado == EstadoDependencia.BIEN || d.estado == EstadoDependencia.DESACTUALIZADA)) {
+            TextButton(onClick = { estado.abrirApp(h) }) { Text("Abrir") }
+        }
         when {
             h == null && d.estado == EstadoDependencia.FALTA ->
                 TextButton(onClick = { estado.abrirWeb(EstadoHub.ADOPTIUM) }) { Text("Conseguir JDK") }

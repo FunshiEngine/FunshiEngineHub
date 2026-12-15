@@ -3,6 +3,8 @@ package funshi.hub.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,7 +64,6 @@ fun PantallaInstalls(estado: EstadoHub, dialogoInicial: DialogoInstalls? = null)
                 Spacer(Modifier.width(8.dp))
                 Text("Importar carpeta")
             }
-            Spacer(Modifier.width(10.dp))
             Button(onClick = { dialogo = DialogoInstalls.Agregar }, enabled = !ocupado && estado.catalogoActual != null) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -131,59 +132,71 @@ fun TarjetaTrabajo(t: Trabajo, cancelar: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TarjetaVersion(estado: EstadoHub, v: VersionInstalada, activa: Boolean, abrir: (DialogoInstalls) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val ocupado = estado.trabajo != null
     Tarjeta(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(v.nombre, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    if (activa) Etiqueta("Activa", cs.primary, relleno = true)
-                    if (v.origen == "local") Etiqueta("Importada")
-                }
-                TextoSecundario(
-                    buildString {
-                        append("Motor ${v.motor.version}")
-                        if (v.instalada.isNotEmpty()) append(" · instalada el ${fechaIso(v.instalada)}")
-                        v.migraciones.lastOrNull()?.let { append(" · datos traídos de ${it.desde}") }
-                    },
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (h in Herramienta.apps) {
-                        val pieza = v.apps[h.clave]
-                        if (pieza != null) Etiqueta("${h.nombre.removePrefix("FunshiEngine")} ${pieza.version}")
+        FilaAdaptativa(
+            apilada = LocalDisenoVentana.current.versionApilada,
+            principal = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(v.nombre, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        if (activa) Etiqueta("Activa", cs.primary, relleno = true)
+                        if (v.origen == "local") Etiqueta("Importada")
                     }
-                    if (v.apps.isEmpty()) TextoSecundario("Sin apps")
+                    TextoSecundario(
+                        buildString {
+                            append("Motor ${v.motor.version}")
+                            if (v.instalada.isNotEmpty()) append(" · instalada el ${fechaIso(v.instalada)}")
+                            v.migraciones.lastOrNull()?.let { append(" · datos traídos de ${it.desde}") }
+                        },
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (h in Herramienta.apps) {
+                            val pieza = v.apps[h.clave]
+                            if (pieza != null) Etiqueta("${h.nombre.removePrefix("FunshiEngine")} ${pieza.version}")
+                        }
+                        if (v.apps.isEmpty()) TextoSecundario("Sin apps")
+                    }
                 }
-            }
-            if (!activa) {
-                OutlinedButton(onClick = { estado.activar(v.id) }, enabled = !ocupado) { Text("Usar") }
-                Spacer(Modifier.width(6.dp))
-            }
-            TextButton(onClick = { abrir(DialogoInstalls.Apps(v.id)) }, enabled = !ocupado) { Text("Apps") }
-            TextButton(onClick = { abrir(DialogoInstalls.Editar(v.id)) }, enabled = !ocupado) { Text("Edit") }
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Más") }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Traer datos de otra versión") },
-                        enabled = !ocupado && estado.versiones.size > 1,
-                        onClick = { menu = false; abrir(DialogoInstalls.Migrar(v.id)) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Abrir carpeta") },
-                        onClick = { menu = false; estado.abrirCarpeta(estado.rutas.version(v.id).raiz) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Eliminar", color = cs.error) },
-                        enabled = !ocupado,
-                        onClick = { menu = false; abrir(DialogoInstalls.Eliminar(v.id)) },
-                    )
+            },
+            acciones = {
+                if (!activa) {
+                    OutlinedButton(onClick = { estado.activar(v.id) }, enabled = !ocupado) { Text("Usar") }
                 }
-            }
-        }
+                TextButton(onClick = { abrir(DialogoInstalls.Apps(v.id)) }, enabled = !ocupado) { Text("Apps") }
+                TextButton(onClick = { abrir(DialogoInstalls.Editar(v.id)) }, enabled = !ocupado) { Text("Edit") }
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Más") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Traer datos de otra versión") },
+                            enabled = !ocupado && estado.versiones.size > 1,
+                            onClick = { menu = false; abrir(DialogoInstalls.Migrar(v.id)) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Abrir carpeta") },
+                            onClick = { menu = false; estado.abrirCarpeta(estado.rutas.version(v.id).raiz) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Eliminar", color = cs.error) },
+                            enabled = !ocupado,
+                            onClick = { menu = false; abrir(DialogoInstalls.Eliminar(v.id)) },
+                        )
+                    }
+                }
+            },
+        )
     }
 }
