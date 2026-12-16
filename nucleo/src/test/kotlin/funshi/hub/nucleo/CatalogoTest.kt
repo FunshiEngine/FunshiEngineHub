@@ -39,6 +39,8 @@ class CatalogoTest {
     fun appsQueVanConElMotor() {
         val m = catalogo.motor("0.6.31")!!
         assertEquals("1.1.1", catalogo.appPara(m, Herramienta.AI, Plataforma.LINUX_X64)?.version)
+        assertEquals("1.1.2", catalogo.appMasNueva(m, Herramienta.AI, Plataforma.LINUX_X64)?.version)
+        assertEquals(listOf("1.1.2", "1.1.1"), catalogo.appsPara(Herramienta.AI, Plataforma.LINUX_X64).map { it.version })
         assertEquals("0.1.1", catalogo.appPara(m, Herramienta.MCP, Plataforma.LINUX_X64)?.version)
         val viejo = catalogo.motor("0.6.4")!!
         assertEquals("1.1.2", catalogo.appPara(viejo, Herramienta.AI, Plataforma.LINUX_X64)?.version)

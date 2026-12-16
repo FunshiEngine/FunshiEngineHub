@@ -42,6 +42,8 @@ data class HubCatalogo(
     val pagina: String = "",
     /** Clave de [Plataforma] -> URL del instalador (MSI o DEB). */
     val instaladores: Map<String, String> = emptyMap(),
+    /** Clave de [Plataforma] -> paquete verificado con sha256 del instalador. */
+    val paquetes: Map<String, Paquete> = emptyMap(),
 )
 
 /**
@@ -68,9 +70,12 @@ data class Catalogo(
     fun app(h: Herramienta, version: String): AppCatalogo? =
         apps[h.clave]?.firstOrNull { it.version == version }
 
-    fun ultimaApp(h: Herramienta, p: Plataforma): AppCatalogo? =
+    /** Todas las versiones publicadas de la app para la plataforma, de la mas nueva a la mas vieja. */
+    fun appsPara(h: Herramienta, p: Plataforma): List<AppCatalogo> =
         apps[h.clave].orEmpty().filter { it.paquetes.containsKey(p.clave) }
-            .maxWithOrNull { a, b -> Versiones.comparar(a.version, b.version) }
+            .sortedWith { a, b -> Versiones.comparar(b.version, a.version) }
+
+    fun ultimaApp(h: Herramienta, p: Plataforma): AppCatalogo? = appsPara(h, p).firstOrNull()
 
     /** La version de la app que va con el motor, o la ultima publicada si el motor no fija ninguna. */
     fun appPara(motor: MotorCatalogo, h: Herramienta, p: Plataforma): AppCatalogo? {
@@ -78,6 +83,10 @@ data class Catalogo(
         return if (fijada != null) app(h, fijada)?.takeIf { it.paquetes.containsKey(p.clave) }
         else ultimaApp(h, p)
     }
+
+    /** La version mas nueva disponible para instalar o actualizar: prioriza la ultima publicada. */
+    fun appMasNueva(motor: MotorCatalogo?, h: Herramienta, p: Plataforma): AppCatalogo? =
+        ultimaApp(h, p) ?: motor?.let { appPara(it, h, p) }
 
     /** Problemas del catalogo; lista vacia si esta bien. */
     fun validar(): List<String> {
@@ -109,6 +118,7 @@ data class Catalogo(
                 if (Plataforma.desdeClave(clave) == null) problemas += "hub: plataforma desconocida '$clave'"
                 if (!url.startsWith("https://")) problemas += "hub/$clave: la URL no es https"
             }
+            revisar("hub ${hb.version}", hb.paquetes)
         }
         for ((clave, lista) in apps) {
             val h = Herramienta.desdeClave(clave)

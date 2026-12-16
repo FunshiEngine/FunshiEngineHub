@@ -31,10 +31,10 @@ class Instalador(
 ) {
     private val versiones = Versiones(rutas)
 
-    /** Plan con las apps que pide el motor (o las ultimas) de entre `apps`. */
+    /** Plan con la version mas nueva disponible de cada app elegida. */
     fun planPara(catalogo: Catalogo, motor: MotorCatalogo, apps: Set<Herramienta>): PlanInstalacion {
         val elegidas = apps.filter { it.esApp }.mapNotNull { h ->
-            catalogo.appPara(motor, h, plataforma)?.let { h to it }
+            catalogo.appMasNueva(motor, h, plataforma)?.let { h to it }
         }.toMap()
         return PlanInstalacion(motor, elegidas)
     }

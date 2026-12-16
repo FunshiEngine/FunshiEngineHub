@@ -60,6 +60,7 @@ compose.desktop {
                 iconFile.set(project.file("empaquetado/FunshiHub.png"))
                 menuGroup = "Development"
                 shortcut = true
+                debMaintainer = "FunshiEngine <contacto@funshiengine.org>"
             }
             windows {
                 iconFile.set(project.file("empaquetado/FunshiHub.ico"))

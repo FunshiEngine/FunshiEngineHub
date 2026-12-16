@@ -200,16 +200,41 @@ class ActualizacionesTest {
     }
 
     @Test
-    fun appsNuevasSegunElMotor() {
-        // 0.6.32 fija AI 1.2.0: no se ofrece la 1.3.0.
-        val fijada = Actualizaciones.appsNuevas(catalogo, v("a", "0.6.32", "ai" to "1.1.2", "mcp" to "0.1.1"), Plataforma.LINUX_X64)
-        assertEquals(listOf("ai" to "1.2.0"), fijada.map { it.herramienta.clave to it.nueva.version })
-        // 0.6.31 no fija nada: la ultima.
+    fun appsNuevasOfreceLaUltimaPublicada() {
+        // Aunque 0.6.32 fije AI 1.2.0, si salio 1.3.0 se ofrece actualizarla.
+        val conFijada = Actualizaciones.appsNuevas(catalogo, v("a", "0.6.32", "ai" to "1.1.2", "mcp" to "0.1.1"), Plataforma.LINUX_X64)
+        assertEquals(listOf("ai" to "1.3.0"), conFijada.map { it.herramienta.clave to it.nueva.version })
+        val conFijadaInstalada = Actualizaciones.appsNuevas(catalogo, v("d", "0.6.32", "ai" to "1.2.0"), Plataforma.LINUX_X64)
+        assertEquals(listOf("ai" to "1.3.0"), conFijadaInstalada.map { it.herramienta.clave to it.nueva.version })
+        // Ya tiene la ultima publicada: no hay pendientes.
+        assertEquals(emptyList(), Actualizaciones.appsNuevas(catalogo, v("e", "0.6.32", "ai" to "1.3.0"), Plataforma.LINUX_X64))
+        // 0.6.31 no fija nada y un motor desconocido tambien usan la ultima.
         val libre = Actualizaciones.appsNuevas(catalogo, v("b", "0.6.31", "ai" to "1.2.0"), Plataforma.LINUX_X64)
         assertEquals(listOf("1.3.0"), libre.map { it.nueva.version })
-        // Un motor que el catalogo no conoce usa la ultima.
         assertEquals(1, Actualizaciones.appsNuevas(catalogo, v("c", "0.5.0", "ai" to "1.0.0"), Plataforma.LINUX_X64).size)
-        assertEquals(emptyList(), Actualizaciones.appsNuevas(catalogo, v("d", "0.6.32", "ai" to "1.2.0"), Plataforma.LINUX_X64))
+    }
+
+    @Test
+    fun dependenciasDetectaActualizacionesInclusoConMotorFijadoOImportado(@TempDir tmp: Path) {
+        val rutas = RutasHub(tmp)
+        val ver = v("0.6.32", "0.6.32", "ai" to "1.2.0", "mcp" to "0.1.1")
+        val carpeta = rutas.version(ver.id)
+        for (h in listOf(Herramienta.AI, Herramienta.MCP)) {
+            val exe = h.ejecutableEn(carpeta, Plataforma.LINUX_X64)
+            Files.createDirectories(exe.parent)
+            exe.writeText("bin")
+        }
+        val deps = Dependencias.revisar(ver, carpeta, catalogo, Plataforma.LINUX_X64, jdk = tmp)
+        val ai = deps.first { it.herramienta == Herramienta.AI }
+        assertEquals(EstadoDependencia.DESACTUALIZADA, ai.estado)
+        assertEquals("1.3.0", ai.recomendada)
+        val mcp = deps.first { it.herramienta == Herramienta.MCP }
+        assertEquals(EstadoDependencia.BIEN, mcp.estado)
+
+        // Motor importado que no existe en el catalogo tambien detecta apps mas nuevas.
+        val local = v("local", "0.5.0", "ai" to "1.2.0")
+        val depsLocal = Dependencias.revisar(local, carpeta, catalogo, Plataforma.LINUX_X64, jdk = tmp)
+        assertEquals(EstadoDependencia.DESACTUALIZADA, depsLocal.first { it.herramienta == Herramienta.AI }.estado)
     }
 
     @Test
@@ -217,23 +242,94 @@ class ActualizacionesTest {
         val releases = listOf(
             ReleaseGitHub("v0.3.0-beta", prerelease = true),
             ReleaseGitHub("v0.2.0", pagina = "https://github.com/FunshiEngine/FunshiEngineHub/releases/tag/v0.2.0", assets = listOf(
-                ArchivoGitHub("FunshiHub-0.2.0-windows-x64.msi", "https://github.com/d/FunshiHub-0.2.0-windows-x64.msi"),
-                ArchivoGitHub("FunshiHub-0.2.0-linux-x64.deb", "https://github.com/d/FunshiHub-0.2.0-linux-x64.deb"),
+                ArchivoGitHub("FunshiHub-0.2.0-windows-x64.msi", "https://github.com/d/FunshiHub-0.2.0-windows-x64.msi", 100, "sha256:$h"),
+                ArchivoGitHub("FunshiHub-0.2.0-linux-x64.deb", "https://github.com/d/FunshiHub-0.2.0-linux-x64.deb", 200, null),
+                ArchivoGitHub("SHA256SUMS.txt", "https://github.com/d/SHA256SUMS.txt"),
             )),
             ReleaseGitHub("v0.1.0"),
         )
-        val hub = Actualizaciones.ultimoHub(releases)!!
+        val b = "b".repeat(64)
+        val hub = Actualizaciones.ultimoHub(releases) { url ->
+            if (url.endsWith("SHA256SUMS.txt")) "$b  FunshiHub-0.2.0-linux-x64.deb\n" else null
+        }!!
         assertEquals("0.2.0", hub.version)
         val c = catalogo.copy(hub = hub)
         assertEquals(emptyList(), c.validar())
         val n = Actualizaciones.hubNuevo(c, "0.1.0", Plataforma.WINDOWS_X64)!!
         assertEquals("0.2.0", n.version)
         assertEquals("https://github.com/d/FunshiHub-0.2.0-windows-x64.msi", n.instalador)
-        assertEquals("https://github.com/d/FunshiHub-0.2.0-linux-x64.deb", Actualizaciones.hubNuevo(c, "0.1.0", Plataforma.LINUX_X64)!!.instalador)
+        assertEquals(h, n.paquete?.sha256)
+        val linux = Actualizaciones.hubNuevo(c, "0.1.0", Plataforma.LINUX_X64)!!
+        assertEquals("https://github.com/d/FunshiHub-0.2.0-linux-x64.deb", linux.instalador)
+        assertEquals(b, linux.paquete?.sha256)
         assertNull(Actualizaciones.hubNuevo(c, "0.2.0", Plataforma.WINDOWS_X64))
         assertNull(Actualizaciones.hubNuevo(c, "desarrollo", Plataforma.WINDOWS_X64))
         assertNull(Actualizaciones.hubNuevo(catalogo, "0.1.0", Plataforma.WINDOWS_X64))
         assertNull(Actualizaciones.ultimoHub(listOf(ReleaseGitHub("v0.3.0-beta", prerelease = true))))
+    }
+
+    @Test
+    fun actualizadorHubLinuxYWindows(@TempDir tmp: Path) {
+        val rutas = RutasHub(tmp.resolve("hub"))
+        val contenidoDeb = "paquete-deb".toByteArray()
+        val urlDeb = "https://github.com/FunshiEngine/FunshiEngineHub/releases/download/v0.2.0/FunshiHub-0.2.0-linux-x64.deb"
+        val fuente = FuenteMemoria(mutableMapOf(urlDeb to contenidoDeb))
+        val nuevoLinux = HubNuevo("0.2.0", urlDeb, "", Paquete(urlDeb, sha(contenidoDeb), contenidoDeb.size.toLong()))
+
+        val comandos = mutableListOf<List<String>>()
+        val relanzados = mutableListOf<List<String>>()
+        val falsoBin = tmp.resolve("FunshiHub").apply {
+            writeText("#!/bin/sh\n")
+            toFile().setExecutable(true)
+        }
+        val actLinux = ActualizadorHub(
+            rutas = rutas,
+            fuente = fuente,
+            plataforma = Plataforma.LINUX_X64,
+            buscarBinario = { nombre -> Path.of("/usr/bin/$nombre") },
+            ejecutarEsperando = { cmd -> comandos += cmd; 0 to "" },
+            lanzarDesacoplado = { cmd -> relanzados += cmd },
+            ejecutableActual = { falsoBin },
+        )
+        val deb = actLinux.descargar(nuevoLinux)
+        assertTrue(Files.isRegularFile(deb))
+        assertEquals(ResultadoActualizacionHub.Reiniciar, actLinux.instalar(deb))
+        assertEquals(listOf("/usr/bin/pkexec", "/usr/bin/apt-get", "install", "-y", deb.toAbsolutePath().normalize().toString()), comandos.single())
+        assertEquals(listOf(falsoBin.toString()), relanzados.single())
+
+        // Cancelado en Polkit (126).
+        val actCancel = ActualizadorHub(
+            rutas = rutas, fuente = fuente, plataforma = Plataforma.LINUX_X64,
+            buscarBinario = { Path.of("/usr/bin/$it") },
+            ejecutarEsperando = { 126 to "dismissed" },
+            lanzarDesacoplado = {},
+        )
+        assertEquals(ResultadoActualizacionHub.Cancelado, actCancel.instalar(deb))
+
+        // Sin pkexec: devuelve Manual con el archivo ya bajado.
+        val actManual = ActualizadorHub(
+            rutas = rutas, fuente = fuente, plataforma = Plataforma.LINUX_X64,
+            buscarBinario = { null },
+            ejecutarEsperando = { error("no debe correr") },
+            lanzarDesacoplado = {},
+        )
+        assertTrue(actManual.instalar(deb) is ResultadoActualizacionHub.Manual)
+
+        // Windows: genera script con msiexec /i ... /passive y relanza FunshiHub.exe.
+        val msi = tmp.resolve("FunshiHub-0.2.0-windows-x64.msi").apply { writeText("msi") }
+        val lanzadosWin = mutableListOf<List<String>>()
+        val actWin = ActualizadorHub(
+            rutas = rutas, fuente = fuente, plataforma = Plataforma.WINDOWS_X64,
+            lanzarDesacoplado = { lanzadosWin += it },
+            ejecutableActual = { tmp.resolve("FunshiHub.exe") },
+        )
+        assertEquals(ResultadoActualizacionHub.Reiniciar, actWin.instalar(msi))
+        val script = rutas.descargas.resolve("actualizar-funshihub.cmd")
+        assertTrue(Files.isRegularFile(script))
+        val textoScript = script.readText()
+        assertTrue("msiexec /i \"${msi.toAbsolutePath().normalize()}\" /passive" in textoScript)
+        assertTrue("FunshiHub.exe" in textoScript)
+        assertEquals(listOf("cmd.exe", "/c", script.toAbsolutePath().normalize().toString()), lanzadosWin.single())
     }
 }
 

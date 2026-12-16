@@ -82,7 +82,7 @@ class CatalogoGitHub(
         if (porRepo[Herramienta.MOTOR] == null) {
             throw java.io.IOException("No se pudieron leer las releases del motor (${errores.joinToString("; ")})")
         }
-        val hub = runCatching { Actualizaciones.ultimoHub(releases(Actualizaciones.REPO_HUB)) }.getOrNull()
+        val hub = runCatching { Actualizaciones.ultimoHub(releases(Actualizaciones.REPO_HUB), ::leerTexto) }.getOrNull()
         return armar(porRepo, ::leerTexto).copy(hub = hub)
     }
 

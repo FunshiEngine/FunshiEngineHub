@@ -7,7 +7,12 @@ data class MotorNuevo(val motor: MotorCatalogo, val instaladoMasNuevo: String)
 data class AppNueva(val version: String, val herramienta: Herramienta, val instalada: String, val nueva: AppCatalogo)
 
 /** Una version de Funshi Hub mas nueva que la que corre, con su instalador si lo hay. */
-data class HubNuevo(val version: String, val instalador: String?, val pagina: String)
+data class HubNuevo(
+    val version: String,
+    val instalador: String?,
+    val pagina: String,
+    val paquete: Paquete? = null,
+)
 
 /**
  * Lo que hay para actualizar: el motor, las apps de cada version y el propio
@@ -27,34 +32,50 @@ object Actualizaciones {
     }
 
     /**
-     * Apps de `v` para las que el catalogo recomienda una version mas nueva:
-     * la que fija el motor de `v`, o la ultima publicada si no fija ninguna.
+     * Apps de `v` para las que hay una version mas nueva publicada en el catalogo.
      */
     fun appsNuevas(c: Catalogo, v: VersionInstalada, p: Plataforma): List<AppNueva> {
         val motor = c.motor(v.motor.version)
         return v.apps.mapNotNull { (clave, pieza) ->
             val h = Herramienta.desdeClave(clave)?.takeIf { it.esApp } ?: return@mapNotNull null
-            val nueva = (if (motor != null) c.appPara(motor, h, p) else c.ultimaApp(h, p)) ?: return@mapNotNull null
+            val nueva = c.appMasNueva(motor, h, p) ?: return@mapNotNull null
             if (Versiones.comparar(nueva.version, pieza.version) > 0) AppNueva(v.id, h, pieza.version, nueva) else null
         }
     }
 
-    /** La ultima release estable de Funshi Hub, con el MSI y el DEB que publica. */
-    fun ultimoHub(releases: List<ReleaseGitHub>): HubCatalogo? {
+    /** La ultima release estable de Funshi Hub, con el MSI y el DEB que publica y sus sha256. */
+    fun ultimoHub(releases: List<ReleaseGitHub>, leer: (String) -> String? = { null }): HubCatalogo? {
         val ultima = releases.filter { !it.draft && !it.prerelease && it.version != null }
             .maxWithOrNull { a, b -> Versiones.comparar(a.version!!, b.version!!) } ?: return null
         val version = ultima.version!!
-        val instaladores = Plataforma.entries.mapNotNull { p ->
-            ultima.archivo(nombreInstaladorHub(version, p))?.url?.takeIf { it.startsWith("https://") }?.let { p.clave to it }
+        val encontrados = Plataforma.entries.mapNotNull { p ->
+            ultima.archivo(nombreInstaladorHub(version, p))
+                ?.takeIf { it.url.startsWith("https://") }
+                ?.let { p to it }
+        }
+        val instaladores = encontrados.associate { (p, a) -> p.clave to a.url }
+        val sumas by lazy {
+            CatalogoGitHub.SUMAS.firstNotNullOfOrNull { n -> ultima.archivo(n)?.let { leer(it.url) } }
+                ?.let(CatalogoGitHub::leerSumas).orEmpty()
+        }
+        val paquetes = encontrados.mapNotNull { (p, a) ->
+            val sha = a.sha256 ?: sumas[a.nombre] ?: return@mapNotNull null
+            p.clave to Paquete(url = a.url, sha256 = sha, tamano = a.tamano)
         }.toMap()
-        return HubCatalogo(version, ultima.pagina.takeIf { it.startsWith("https://") }.orEmpty(), instaladores)
+        return HubCatalogo(
+            version = version,
+            pagina = ultima.pagina.takeIf { it.startsWith("https://") }.orEmpty(),
+            instaladores = instaladores,
+            paquetes = paquetes,
+        )
     }
 
     /** El Hub del catalogo, si es mas nuevo que `actual` (la version que corre). */
     fun hubNuevo(c: Catalogo, actual: String, p: Plataforma): HubNuevo? {
         val hub = c.hub ?: return null
         if (!Versiones.esValida(actual) || Versiones.comparar(hub.version, actual) <= 0) return null
-        return HubNuevo(hub.version, hub.instaladores[p.clave], hub.pagina)
+        val paquete = hub.paquetes[p.clave]
+        return HubNuevo(hub.version, paquete?.url ?: hub.instaladores[p.clave], hub.pagina, paquete)
     }
 
     /** Lo que publica el release del Hub: `FunshiHub-<version>-windows-x64.msi` o `-linux-x64.deb`. */

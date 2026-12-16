@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DriveFolderUpload
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -59,6 +60,14 @@ fun PantallaInstalls(estado: EstadoHub, dialogoInicial: DialogoInstalls? = null)
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         TituloPantalla("Installs", "Cada versión tiene su motor, sus apps y sus propios datos") {
+            OutlinedButton(
+                onClick = { estado.cargarCatalogo(forzar = true) },
+                enabled = !ocupado && !estado.actualizandoCatalogo,
+            ) {
+                Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (estado.actualizandoCatalogo) "Actualizando…" else "Actualizar catálogo")
+            }
             OutlinedButton(onClick = { dialogo = DialogoInstalls.Importar }, enabled = !ocupado) {
                 Icon(Icons.Outlined.DriveFolderUpload, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -111,7 +120,7 @@ private fun EstadoCatalogo(estado: EstadoHub) {
                     else "Sin catálogo no se pueden agregar versiones; las instaladas se pueden usar igual.",
                 )
             }
-            TextButton(onClick = { estado.cargarCatalogo() }) { Text("Reintentar") }
+            TextButton(onClick = { estado.cargarCatalogo(forzar = true) }) { Text("Reintentar") }
         }
     }
 }
