@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Button
@@ -57,7 +58,17 @@ import funshi.hub.nucleo.InstalacionPrevia
 fun PantallaMain(estado: EstadoHub) {
     val v = estado.versionActiva
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        TituloPantalla("Main", "Lo que abre FunshiEngine, desde acá o desde su acceso directo")
+        TituloPantalla("Main", "Lo que abre FunshiEngine, desde acá o desde su acceso directo") {
+            OutlinedButton(
+                onClick = { estado.cargarCatalogo(forzar = true) },
+                enabled = !estado.actualizandoCatalogo && estado.trabajo == null,
+            ) {
+                Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (estado.actualizandoCatalogo) "Buscando…" else "Buscar actualizaciones")
+            }
+        }
+        estado.trabajo?.let { TarjetaTrabajo(it) { estado.cancelar() } }
         for (p in estado.previas) TarjetaPrevia(estado, p)
         if (v == null) {
             InicioSinVersiones(estado)
@@ -118,7 +129,16 @@ fun PantallaMain(estado: EstadoHub) {
             },
             derecha = { mod ->
                 Tarjeta(mod) {
-                    TituloBloque("Dependencias", Icons.Outlined.Extension)
+                    val hayDesactualizadas = estado.dependencias.any { it.estado == EstadoDependencia.DESACTUALIZADA }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { TituloBloque("Dependencias", Icons.Outlined.Extension) }
+                        if (hayDesactualizadas && estado.catalogoActual != null) {
+                            TextButton(
+                                onClick = { estado.actualizarDependencias(v.id) },
+                                enabled = estado.trabajo == null,
+                            ) { Text("Actualizar todas") }
+                        }
+                    }
                     estado.dependencias.forEach { FilaDependencia(estado, v.id, it) }
                 }
             },
@@ -207,11 +227,20 @@ private fun AvisosActualizacion(estado: EstadoHub) {
         ) { estado.actualizarMotor() }
     }
     estado.hubNuevo?.let { n ->
-        AvisoNuevo(
-            "Funshi Hub ${n.version} ya salió",
-            "Tenés la ${estado.versionHub}. Bajá el instalador y abrilo: reemplaza a esta versión y no toca tus versiones de FunshiEngine.",
-            if (n.instalador != null) "Bajar instalador" else "Ver la versión",
-        ) { estado.bajarHubNuevo() }
+        if (n.paquete != null) {
+            AvisoNuevo(
+                "Funshi Hub ${n.version} ya salió",
+                "Tenés la ${estado.versionHub}. Se descarga y actualiza esta instalación sin tocar tus versiones de FunshiEngine.",
+                "Actualizar Hub",
+                enabled = estado.trabajo == null,
+            ) { estado.actualizarHub() }
+        } else {
+            AvisoNuevo(
+                "Funshi Hub ${n.version} ya salió",
+                "Tenés la ${estado.versionHub}. Bajá el instalador y abrilo: reemplaza a esta versión y no toca tus versiones de FunshiEngine.",
+                if (n.instalador != null) "Bajar instalador" else "Ver la versión",
+            ) { estado.bajarHubNuevo() }
+        }
     }
 }
 

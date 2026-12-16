@@ -25,7 +25,7 @@ fun main() {
             window.minimumSize = java.awt.Dimension(640, 520)
             val alcance = rememberCoroutineScope()
             val estado = remember {
-                EstadoHub(RutasHub.resolver(), alcance).also {
+                EstadoHub(RutasHub.resolver(), alcance, alSalir = ::exitApplication).also {
                     it.recargar()
                     it.cargarCatalogo()
                     it.cargarSitio()

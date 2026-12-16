@@ -212,7 +212,11 @@ class AccesosDirectos(
                 categorias = "Development;Graphics;",
                 mimeType = "application/x-funshi-proyecto;",
                 argDesktop = "%f",
-                iconosRelativos = listOf("Imagenes/logo_256.png", "Imagenes/FunshiEngineGL_Isotipo_Blanco.png"),
+                iconosRelativos = listOf(
+                    "Imagenes/logo_256.png",
+                    "Imagenes/Logo/FunshiEngineGL_Isotipo_Blanco.png",
+                    "Imagenes/FunshiEngineGL_Isotipo_Blanco.png",
+                ),
             ),
             AppEscritorio(
                 herramienta = Herramienta.AI,

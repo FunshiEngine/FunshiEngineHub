@@ -36,14 +36,14 @@ object Dependencias {
         val motorCat = catalogo?.motor(v.motor.version)
         for (h in Herramienta.apps) {
             val instalada = v.apps[h.clave]?.version.orEmpty()
-            val recomendada = motorCat?.let { m -> catalogo?.appPara(m, h, plataforma)?.version }.orEmpty()
+            val recomendada = catalogo?.appMasNueva(motorCat, h, plataforma)?.version.orEmpty()
             val presente = instalada.isNotEmpty() && Files.isRegularFile(h.ejecutableEn(carpeta, plataforma))
             r += when {
                 !presente && instalada.isNotEmpty() ->
                     Dependencia(h.nombre, EstadoDependencia.FALTA, "Falta el ejecutable; hay que reinstalarla", h, instalada, recomendada)
                 !presente -> Dependencia(h.nombre, EstadoDependencia.OPCIONAL, "No instalada", h, "", recomendada)
                 recomendada.isNotEmpty() && Versiones.comparar(instalada, recomendada) < 0 ->
-                    Dependencia(h.nombre, EstadoDependencia.DESACTUALIZADA, "Hay $recomendada para este motor", h, instalada, recomendada)
+                    Dependencia(h.nombre, EstadoDependencia.DESACTUALIZADA, "Instalada $instalada · hay $recomendada", h, instalada, recomendada)
                 else -> Dependencia(h.nombre, EstadoDependencia.BIEN, instalada, h, instalada, recomendada)
             }
         }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import funshi.hub.nucleo.AccesosDirectos
 import funshi.hub.nucleo.Actualizaciones
+import funshi.hub.nucleo.ActualizadorHub
 import funshi.hub.nucleo.Catalogo
 import funshi.hub.nucleo.CatalogoCargado
 import funshi.hub.nucleo.CatalogoRemoto
@@ -25,12 +26,14 @@ import funshi.hub.nucleo.ModInstalado
 import funshi.hub.nucleo.Mods
 import funshi.hub.nucleo.MotorCatalogo
 import funshi.hub.nucleo.MotorNuevo
+import funshi.hub.nucleo.OrigenCatalogo
 import funshi.hub.nucleo.ParteDatos
 import funshi.hub.nucleo.Plataforma
 import funshi.hub.nucleo.PreviaMigracion
 import funshi.hub.nucleo.Proyecto
 import funshi.hub.nucleo.Proyectos
 import funshi.hub.nucleo.ResolucionConflicto
+import funshi.hub.nucleo.ResultadoActualizacionHub
 import funshi.hub.nucleo.RutasHub
 import funshi.hub.nucleo.SitioCargado
 import funshi.hub.nucleo.SitioRemoto
@@ -79,6 +82,10 @@ class EstadoHub(
     private val buscarPrevias: () -> List<InstalacionPrevia> = { InstalacionPrevia.buscar(Plataforma.actual()) },
     /** Accesos directos en el escritorio para las apps principales (FunshiEngineGL y FunshiEngineAI). */
     private val accesos: AccesosDirectos = AccesosDirectos.delSistema(rutas, plataforma),
+    /** Descarga e instalacion en el lugar para actualizaciones de Funshi Hub. */
+    private val actualizadorHub: ActualizadorHub = ActualizadorHub(rutas, fuente, plataforma),
+    /** Cierra la ventana cuando se aplica una actualizacion del propio Hub. */
+    private val alSalir: () -> Unit = {},
 ) {
     private val versionesStore = Versiones(rutas)
     private val instalador = Instalador(rutas, fuente, plataforma, accesos = accesos)
@@ -89,6 +96,8 @@ class EstadoHub(
     var activa by mutableStateOf("")
         private set
     var catalogo by mutableStateOf<CatalogoCargado?>(null)
+        private set
+    var actualizandoCatalogo by mutableStateOf(false)
         private set
     /** Guias y proyectos de la web, para Learn y Web. */
     var sitio by mutableStateOf<SitioCargado?>(null)
@@ -198,10 +207,23 @@ class EstadoHub(
         }
     }
 
-    fun cargarCatalogo() {
+    fun cargarCatalogo(forzar: Boolean = false) {
+        if (actualizandoCatalogo) return
+        actualizandoCatalogo = true
         alcance.launch {
-            val c = withContext(io) { CatalogoRemoto(rutas, fuente).cargar(versionesStore.config().catalogo) }
-            ponerCatalogo(c)
+            try {
+                val c = withContext(io) { CatalogoRemoto(rutas, fuente).cargar(versionesStore.config().catalogo, forzar) }
+                ponerCatalogo(c)
+                if (forzar) {
+                    mensaje = when (c.origen) {
+                        OrigenCatalogo.RED -> "Catálogo actualizado"
+                        OrigenCatalogo.CACHE -> "No hubo conexión; se mantiene el catálogo guardado"
+                        OrigenCatalogo.NINGUNO -> "No se pudo consultar el catálogo"
+                    }
+                }
+            } finally {
+                actualizandoCatalogo = false
+            }
         }
     }
 
@@ -276,17 +298,99 @@ class EstadoHub(
         abrirWeb(n.instalador ?: n.pagina.ifEmpty { return })
     }
 
-    fun ponerApp(id: String, h: Herramienta) {
+    /** Descarga el instalador verificado con SHA-256 y actualiza esta instalacion de Funshi Hub en el lugar. */
+    fun actualizarHub() {
+        val n = hubNuevo ?: return
+        if (n.paquete == null) {
+            bajarHubNuevo()
+            return
+        }
+        if (trabajo != null) {
+            mensaje = "Esperá a que termine: ${trabajo?.titulo}"
+            return
+        }
+        cancelarTrabajo = false
+        val titulo = "Actualizando Funshi Hub a ${n.version}"
+        trabajo = Trabajo(titulo, "Bajando instalador", null)
+        alcance.launch {
+            val r = runCatching {
+                withContext(io) {
+                    val archivo = actualizadorHub.descargar(
+                        n,
+                        progreso = { rec, tot ->
+                            trabajo = Trabajo(
+                                titulo,
+                                "Bajando instalador" + if (tot > 0) " (${megas(rec)} de ${megas(tot)})" else " (${megas(rec)})",
+                                if (tot > 0) (rec.toFloat() / tot).coerceIn(0f, 1f) else null,
+                            )
+                        },
+                        cancelado = { cancelarTrabajo },
+                    )
+                    trabajo = Trabajo(
+                        titulo,
+                        if (plataforma.esWindows) "Lanzando el instalador…" else "Instalando paquete (puede pedir tu contraseña)…",
+                        null,
+                    )
+                    actualizadorHub.instalar(archivo)
+                }
+            }
+            trabajo = null
+            r.onSuccess { res ->
+                when (res) {
+                    ResultadoActualizacionHub.Reiniciar -> alSalir()
+                    ResultadoActualizacionHub.Cancelado -> mensaje = "Se canceló la actualización de Funshi Hub"
+                    is ResultadoActualizacionHub.Manual -> {
+                        mensaje = "Instalador bajado en ${res.archivo.parent}. ${res.motivo}."
+                        abrirCarpeta(res.archivo.parent)
+                    }
+                }
+            }.onFailure { err ->
+                mensaje = if (cancelarTrabajo) "Se canceló" else (err.message ?: "No se pudo actualizar Funshi Hub")
+            }
+        }
+    }
+
+    fun ponerApp(id: String, h: Herramienta, version: String? = null) {
         val c = catalogoActual ?: return
         val v = versionesStore.leer(id) ?: return
         val motor = c.motor(v.motor.version)
-        val app = (if (motor != null) c.appPara(motor, h, plataforma) else c.ultimaApp(h, plataforma)) ?: run {
+        val app = (if (version != null) c.app(h, version)?.takeIf { it.paquetes.containsKey(plataforma.clave) }
+            else c.appMasNueva(motor, h, plataforma)) ?: run {
             mensaje = "El catálogo no tiene ${h.nombre} para esta plataforma"
             return
         }
         enSegundoPlano("Instalando ${h.nombre} ${app.version}", "Preparando") {
             instalador.ponerApp(id, h, app, { e -> informar("Instalando ${h.nombre} ${app.version}", e) }, { cancelarTrabajo })
             "${h.nombre} ${app.version} quedó instalado en la versión $id"
+        }
+    }
+
+    /** Actualiza en lote todas las apps instaladas de la version `id` que tengan una release mas nueva. */
+    fun actualizarDependencias(id: String) {
+        val c = catalogoActual ?: return
+        val v = versionesStore.leer(id) ?: return
+        val pendientes = Actualizaciones.appsNuevas(c, v, plataforma)
+        if (pendientes.isEmpty()) {
+            mensaje = "Todas las dependencias están al día"
+            return
+        }
+        enSegundoPlano("Actualizando dependencias", "Preparando") {
+            for (p in pendientes) {
+                if (cancelarTrabajo) throw InterruptedException("Descarga cancelada")
+                instalador.ponerApp(
+                    id,
+                    p.herramienta,
+                    p.nueva,
+                    { e -> informar("Actualizando ${p.herramienta.nombre} ${p.nueva.version}", e) },
+                    { cancelarTrabajo },
+                )
+            }
+            if (pendientes.size == 1) {
+                val u = pendientes.single()
+                "${u.herramienta.nombre} se actualizó a ${u.nueva.version}"
+            } else {
+                "Se actualizaron ${pendientes.size} dependencias en ${v.nombre}"
+            }
         }
     }
 

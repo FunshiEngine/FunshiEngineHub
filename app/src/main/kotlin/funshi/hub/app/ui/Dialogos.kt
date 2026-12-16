@@ -41,6 +41,7 @@ import funshi.hub.nucleo.Herramienta
 import funshi.hub.nucleo.Migracion
 import funshi.hub.nucleo.ParteDatos
 import funshi.hub.nucleo.ResolucionConflicto
+import funshi.hub.nucleo.Versiones
 import java.nio.file.Path
 import javax.swing.JFileChooser
 
@@ -121,7 +122,7 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
                 Column {
                     Text("Apps", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (h in Herramienta.apps) {
-                        val app = catalogo.appPara(motor, h, estado.plataforma)
+                        val app = catalogo.appMasNueva(motor, h, estado.plataforma)
                         FilaMarcable(
                             marcado = h in apps && app != null,
                             alCambiar = { if (it) apps.add(h) else apps.remove(h) },
@@ -161,28 +162,68 @@ fun DialogoApps(estado: EstadoHub, id: String, cerrar: () -> Unit) {
         modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
         title = { Text("Apps de ${v.nombre}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Herramienta.apps.forEachIndexed { i, h ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     val instalada = v.apps[h.clave]?.version
-                    val disponible = catalogo?.let { c -> if (motor != null) c.appPara(motor, h, estado.plataforma) else c.ultimaApp(h, estado.plataforma) }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val disponibles = catalogo?.appsPara(h, estado.plataforma).orEmpty()
+                    val ultima = disponibles.firstOrNull()
+                    val fijada = motor?.apps?.get(h.clave)?.version
+                    var elegida by remember(h, disponibles) { mutableStateOf(ultima?.version) }
+                    val versionElegida = elegida ?: ultima?.version
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(h.nombre, fontWeight = FontWeight.Medium)
                             Text(
                                 when {
-                                    instalada != null && disponible != null && disponible.version != instalada -> "Instalada $instalada · hay ${disponible.version}"
+                                    instalada != null && ultima != null && Versiones.comparar(ultima.version, instalada) > 0 ->
+                                        "Instalada $instalada · nueva ${ultima.version}"
                                     instalada != null -> "Instalada $instalada"
-                                    disponible != null -> "Disponible ${disponible.version}"
+                                    ultima != null -> "Disponible ${ultima.version}"
                                     else -> "No está en el catálogo"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (instalada != null) TextButton(onClick = { estado.quitarApp(id, h); cerrar() }) { Text("Quitar") }
-                        if (disponible != null && disponible.version != instalada) {
-                            TextButton(onClick = { estado.ponerApp(id, h); cerrar() }) { Text(if (instalada == null) "Instalar" else "Cambiar") }
+                        if (disponibles.size > 1 && versionElegida != null) {
+                            var menu by remember { mutableStateOf(false) }
+                            Box {
+                                OutlinedButton(
+                                    onClick = { menu = true },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text("$versionElegida ▾", style = MaterialTheme.typography.bodySmall)
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    for (op in disponibles) {
+                                        val marcas = buildList {
+                                            if (op.version == instalada) add("instalada")
+                                            if (op.version == fijada) add("del motor")
+                                        }
+                                        val etiqueta = if (marcas.isEmpty()) op.version else "${op.version} (${marcas.joinToString(", ")})"
+                                        DropdownMenuItem(
+                                            text = { Text(etiqueta) },
+                                            onClick = {
+                                                menu = false
+                                                elegida = op.version
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (instalada != null) {
+                            TextButton(onClick = { estado.quitarApp(id, h); cerrar() }) { Text("Quitar") }
+                        }
+                        if (versionElegida != null && versionElegida != instalada) {
+                            val textoAccion = when {
+                                instalada == null -> "Instalar"
+                                Versiones.comparar(versionElegida, instalada) > 0 -> "Actualizar"
+                                else -> "Cambiar"
+                            }
+                            TextButton(onClick = { estado.ponerApp(id, h, versionElegida); cerrar() }) { Text(textoAccion) }
                         }
                     }
                 }
