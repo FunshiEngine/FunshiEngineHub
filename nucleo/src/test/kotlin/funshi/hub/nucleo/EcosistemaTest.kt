@@ -294,7 +294,16 @@ class ActualizacionesTest {
         val deb = actLinux.descargar(nuevoLinux)
         assertTrue(Files.isRegularFile(deb))
         assertEquals(ResultadoActualizacionHub.Reiniciar, actLinux.instalar(deb))
-        assertEquals(listOf("/usr/bin/pkexec", "/usr/bin/apt-get", "install", "-y", deb.toAbsolutePath().normalize().toString()), comandos.single())
+        assertEquals(
+            listOf(
+                Path.of("/usr/bin/pkexec").toString(),
+                Path.of("/usr/bin/apt-get").toString(),
+                "install",
+                "-y",
+                deb.toAbsolutePath().normalize().toString(),
+            ),
+            comandos.single(),
+        )
         assertEquals(listOf(falsoBin.toString()), relanzados.single())
 
         // Cancelado en Polkit (126).
