@@ -76,3 +76,18 @@ data class ArchivoFnep(
     val nombre: String = "",
     val motor: String = "",
 )
+
+/** Entrada dentro de `<Proyects>/proyectos.json`. */
+@Serializable
+data class EntradaRegistroProyecto(
+    val nombre: String = "",
+    val ruta: String = "",
+)
+
+/** `<Proyects>/proyectos.json` del motor (formato `funshi-proyectos` v1). */
+@Serializable
+data class RegistroProyectosArchivo(
+    val formato: String = "funshi-proyectos",
+    val version: Int = 1,
+    val proyectos: List<EntradaRegistroProyecto> = emptyList(),
+)
