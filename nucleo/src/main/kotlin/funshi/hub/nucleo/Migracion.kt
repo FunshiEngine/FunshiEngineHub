@@ -78,8 +78,14 @@ object Migracion {
                 if (!desde.isDirectory()) continue
                 val hacia = destino.resolve(parte.ruta)
                 Files.createDirectories(hacia)
+                val renombrados = mutableMapOf<String, String>()
+                var habiaRegistroOrigen = false
                 for (item in desde.listDirectoryEntries().sortedBy { it.name }) {
                     if (Files.isSymbolicLink(item) || Archivos.esJunction(item)) continue
+                    if (parte.ruta == PROYECTOS && item.name == Proyectos.ARCHIVO_REGISTRO && !Files.isDirectory(item)) {
+                        habiaRegistroOrigen = true
+                        continue
+                    }
                     var nombre = item.name
                     val etiqueta = "${parte.ruta}/${item.name}"
                     if (Files.exists(hacia.resolve(nombre))) {
@@ -97,11 +103,17 @@ object Migracion {
                         Files.copy(item, intermedio)
                         bytes += Files.size(item)
                     }
-                    if (nombre != item.name && parte.ruta == PROYECTOS) renombrarProyecto(intermedio, item.name, nombre)
+                    if (nombre != item.name && parte.ruta == PROYECTOS) {
+                        renombrarProyecto(intermedio, item.name, nombre)
+                        renombrados[item.name] = nombre
+                    }
                     reescribirRutas(intermedio, origen, destino)
                     Archivos.borrarArbol(hacia.resolve(nombre))
                     Files.move(intermedio, hacia.resolve(nombre))
                     copiados += "${parte.ruta}/$nombre"
+                }
+                if (parte.ruta == PROYECTOS && (habiaRegistroOrigen || Files.isRegularFile(hacia.resolve(Proyectos.ARCHIVO_REGISTRO)))) {
+                    fusionarRegistroProyectos(desde, hacia, origen, destino, renombrados)
                 }
             }
         } finally {
@@ -132,6 +144,46 @@ object Migracion {
         var n = 2
         while (Files.exists(carpeta.resolve("$base-$n"))) n++
         return "$base-$n"
+    }
+
+    /** Fusiona `proyectos.json` del origen con el del destino preservando rutas externas y renombrados. */
+    private fun fusionarRegistroProyectos(
+        desdeProyects: Path,
+        haciaProyects: Path,
+        origenHome: Path,
+        destinoHome: Path,
+        renombrados: Map<String, String>,
+    ) {
+        val origenNorm = origenHome.toAbsolutePath().normalize().toString()
+        val destinoNorm = destinoHome.toAbsolutePath().normalize().toString()
+        val fusion = linkedMapOf<String, EntradaRegistroProyecto>()
+        // Destino primero: no se pisan entradas que ya existian en la version nueva.
+        for (e in Proyectos.leerRegistro(haciaProyects)) {
+            fusion[e.nombre] = e
+        }
+        // Entradas del origen (reescribiendo rutas internas de origenHome -> destinoHome
+        // y respetando renombrados de carpetas en conflicto).
+        for (e in Proyectos.leerRegistro(desdeProyects)) {
+            val nombreFinal = renombrados[e.nombre] ?: e.nombre
+            val rutaReescrita = if (nombreFinal != e.nombre) {
+                haciaProyects.resolve(nombreFinal).toAbsolutePath().normalize().toString()
+            } else {
+                e.ruta.replace(origenNorm, destinoNorm)
+            }
+            if (nombreFinal !in fusion) {
+                fusion[nombreFinal] = EntradaRegistroProyecto(nombreFinal, rutaReescrita)
+            }
+        }
+        // Asegurar cualquier proyecto renombrado aunque no estuviera en el registro previo.
+        for ((_, nuevoNombre) in renombrados) {
+            if (nuevoNombre !in fusion) {
+                fusion[nuevoNombre] = EntradaRegistroProyecto(
+                    nuevoNombre,
+                    haciaProyects.resolve(nuevoNombre).toAbsolutePath().normalize().toString(),
+                )
+            }
+        }
+        Proyectos.escribirRegistro(haciaProyects, fusion.values.toList())
     }
 
     /** Un proyecto copiado con otro nombre: su .fnep pasa a llamarse como la carpeta. */

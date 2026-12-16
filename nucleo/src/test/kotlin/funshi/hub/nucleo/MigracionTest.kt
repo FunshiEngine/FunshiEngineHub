@@ -67,4 +67,44 @@ class MigracionTest {
         assertEquals("0.6.31", Proyectos.leer(rutas.version("b").proyectos.resolve("Uno"))!!.motor)
         assertEquals("a", vs.leer("b")!!.migraciones.single().desde)
     }
+
+    @Test
+    fun listaYFusionaProyectosExternosDesdeProyectosJson() {
+        val vieja = tmp.resolve("reg/v1/home")
+        val nueva = tmp.resolve("reg/v2/home")
+        val externo = tmp.resolve("reg/Externos/Aventura")
+        Files.createDirectories(externo)
+        Files.writeString(
+            externo.resolve("Aventura.fnep"),
+            """{"formato":"fnep","version":1,"nombre":"Aventura","motor":"0.6.31"}""",
+        )
+
+        proyecto(vieja, "Local", "0.6.4")
+        val proyectsVieja = vieja.resolve("FunshiEngine-DATA/Proyects")
+        Proyectos.escribirRegistro(
+            proyectsVieja,
+            listOf(
+                EntradaRegistroProyecto("Local", proyectsVieja.resolve("Local").toString()),
+                EntradaRegistroProyecto("Aventura", externo.toString()),
+            ),
+        )
+
+        // listar() descubre tanto proyectos locales como externos registrados en proyectos.json.
+        val listados = Proyectos.listar(proyectsVieja).map { it.nombre }.sorted()
+        assertEquals(listOf("Aventura", "Local"), listados)
+
+        // Destino ya tenia su propio proyecto y su propio proyectos.json: la migracion fusiona ambos.
+        proyecto(nueva, "Destino", "0.6.31")
+        val proyectsNueva = nueva.resolve("FunshiEngine-DATA/Proyects")
+        Proyectos.escribirRegistro(
+            proyectsNueva,
+            listOf(EntradaRegistroProyecto("Destino", proyectsNueva.resolve("Destino").toString())),
+        )
+
+        Migracion.migrar(vieja, nueva)
+        val finales = Proyectos.listar(proyectsNueva)
+        assertEquals(listOf("Aventura", "Destino", "Local"), finales.map { it.nombre }.sorted())
+        val aventuraFinal = finales.first { it.nombre == "Aventura" }
+        assertEquals(externo.toAbsolutePath().normalize(), aventuraFinal.carpeta.toAbsolutePath().normalize())
+    }
 }
