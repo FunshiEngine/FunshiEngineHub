@@ -94,9 +94,10 @@ class Instalador(
         motor: MotorCatalogo,
         avisar: (EventoInstalacion) -> Unit = {},
         cancelado: () -> Boolean = { false },
+        appsElegidas: Set<Herramienta>? = null,
     ): VersionInstalada {
         val vieja = versiones.leer(id) ?: throw IOException("La versión $id no está instalada")
-        val apps = vieja.apps.keys.mapNotNull { Herramienta.desdeClave(it) }.toSet()
+        val apps = appsElegidas ?: vieja.apps.keys.mapNotNull { Herramienta.desdeClave(it) }.toSet()
         val nueva = instalar(planPara(catalogo, motor, apps), avisar, cancelado)
         Migracion.migrarVersiones(versiones, id, nueva.id)
         if (versiones.config().versionActiva == id) versiones.activar(nueva.id)

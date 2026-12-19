@@ -83,7 +83,7 @@ int lanzar(const fs::path& exe, const std::vector<std::string>& args, bool esper
     // Ctrl+C le llega al hijo, que comparte la consola; el lanzador solo espera.
     if (esperar) SetConsoleCtrlHandler(nullptr, TRUE);
     PROCESS_INFORMATION pi{};
-    if (!CreateProcessW(exe.wstring().c_str(), w.data(), nullptr, nullptr, TRUE, 0, nullptr, dir.c_str(), &si, &pi)) {
+    if (!CreateProcessW(exe.wstring().c_str(), w.data(), nullptr, nullptr, hayEstandar ? TRUE : FALSE, 0, nullptr, dir.c_str(), &si, &pi)) {
         return -1;
     }
     CloseHandle(pi.hThread);

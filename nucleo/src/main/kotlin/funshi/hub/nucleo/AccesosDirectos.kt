@@ -3,6 +3,7 @@ package funshi.hub.nucleo
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import javax.imageio.ImageIO
 import kotlin.io.path.readText
@@ -21,6 +22,8 @@ class AccesosDirectos(
     private val plataforma: Plataforma = Plataforma.actual(),
     private val escritorio: Path?,
     private val aplicaciones: Path? = null,
+    private val env: (String) -> String? = System::getenv,
+    private val recursosApp: Path? = resolverRecursosApp(),
     private val ejecutar: (List<String>) -> Boolean = Companion::correrSilencioso,
 ) {
     private val ultimoExeWindows = mutableMapOf<Herramienta, Path>()
@@ -89,7 +92,28 @@ class AccesosDirectos(
         }
     }
 
+    private fun desplegarLanzadorNativoSiExiste(nombreBinario: String): Boolean {
+        val dirRecursos = recursosApp ?: return false
+        val origen = dirRecursos.resolve("lanzador").resolve(nombreBinario)
+        if (!Files.isRegularFile(origen)) return false
+        val destino = rutas.bin.resolve(nombreBinario)
+        return try {
+            val mismoTamano = Files.isRegularFile(destino) && Files.size(destino) == Files.size(origen)
+            if (!mismoTamano) {
+                Files.createDirectories(destino.parent)
+                Files.copy(origen, destino, StandardCopyOption.REPLACE_EXISTING)
+                if (!plataforma.esWindows) darPermisoEjecucion(destino)
+                true
+            } else {
+                false
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun prepararLanzadorLinux(app: AppEscritorio, carpeta: CarpetaVersion, exe: Path): Path {
+        desplegarLanzadorNativoSiExiste(app.binarioNativoLinux)
         val nativo = rutas.bin.resolve(app.binarioNativoLinux)
         if (Files.isRegularFile(nativo) && !esScriptDelHub(nativo)) {
             return nativo.toAbsolutePath().normalize()
@@ -108,13 +132,14 @@ class AccesosDirectos(
 
     private fun crearWindows(app: AppEscritorio, carpeta: CarpetaVersion, exe: Path) {
         val dirEscritorio = escritorio ?: return
+        val nativoActualizado = desplegarLanzadorNativoSiExiste(app.binarioNativoWindows)
         val nativo = rutas.bin.resolve(app.binarioNativoWindows)
         val usarNativo = Files.isRegularFile(nativo)
-        val objetivo: Path
+        val objetivo: String
         val argumentos: String
-        var cambio = false
+        var cambio = nativoActualizado
         if (usarNativo) {
-            objetivo = nativo.toAbsolutePath().normalize()
+            objetivo = nativo.toAbsolutePath().normalize().toString()
             argumentos = ""
         } else {
             val vbs = rutas.bin.resolve(app.scriptWindows)
@@ -125,8 +150,8 @@ class AccesosDirectos(
                 Archivos.escribirAtomico(vbs, contenidoVbs)
                 cambio = true
             }
-            objetivo = Path.of("wscript.exe")
-            argumentos = "//B //Nologo \"${vbs.toAbsolutePath().normalize()}\""
+            objetivo = resolverWscriptWindows(env)
+            argumentos = "//Nologo \"${vbs.toAbsolutePath().normalize()}\""
         }
         Files.createDirectories(dirEscritorio)
         val acceso = dirEscritorio.resolve(app.archivoLnk).toAbsolutePath().normalize()
@@ -136,14 +161,15 @@ class AccesosDirectos(
         val trabajo = exe.parent.toAbsolutePath().normalize().toString()
         val ps = comandoCrearLnk(
             acceso = acceso.toString(),
-            objetivo = objetivo.toString(),
+            objetivo = objetivo,
             argumentos = argumentos,
             trabajo = trabajo,
             icono = icono,
             descripcion = app.comentario,
         )
+        val powershell = resolverPowershellWindows(env)
         try {
-            if (ejecutar(listOf("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps))) {
+            if (ejecutar(listOf(powershell, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps))) {
                 ultimoExeWindows[app.herramienta] = exeNorm
             }
         } catch (_: Throwable) {
@@ -250,7 +276,31 @@ class AccesosDirectos(
             plataforma = plataforma,
             escritorio = resolverEscritorio(plataforma, env, userHome),
             aplicaciones = resolverAplicaciones(plataforma, env, userHome),
+            env = env,
         )
+
+        fun resolverRecursosApp(): Path? =
+            System.getProperty("compose.application.resources.dir")
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { Path.of(it) }
+
+        fun resolverWscriptWindows(env: (String) -> String? = System::getenv): String {
+            val sysRoot = env("SystemRoot")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: env("WINDIR")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: "C:\\Windows"
+            return "${sysRoot.trimEnd('\\', '/')}\\System32\\wscript.exe"
+        }
+
+        fun resolverPowershellWindows(env: (String) -> String? = System::getenv): String {
+            val sysRoot = env("SystemRoot")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: env("WINDIR")?.trim()?.takeIf { it.isNotEmpty() }
+            if (sysRoot != null) {
+                val candidato = Path.of(sysRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+                if (Files.isRegularFile(candidato)) return candidato.toString()
+            }
+            return "powershell.exe"
+        }
 
         fun resolverEscritorio(
             plataforma: Plataforma = Plataforma.actual(),
@@ -260,6 +310,18 @@ class AccesosDirectos(
         ): Path? {
             if (plataforma.esWindows) {
                 val base = env("USERPROFILE")?.trim()?.takeIf { it.isNotEmpty() } ?: userHome
+                val candidatos = buildList {
+                    for (clave in listOf("OneDrive", "OneDriveConsumer", "OneDriveCommercial")) {
+                        val od = env(clave)?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+                        add(Path.of(od, "Desktop"))
+                        add(Path.of(od, "Escritorio"))
+                    }
+                    if (base.isNotEmpty()) {
+                        add(Path.of(base, "Desktop"))
+                        add(Path.of(base, "Escritorio"))
+                    }
+                }
+                candidatos.firstOrNull { Files.isDirectory(it) }?.let { return it }
                 return base.takeIf { it.isNotEmpty() }?.let { Path.of(it, "Desktop") }
             }
             consultarXdg()?.trim()?.takeIf { it.isNotEmpty() }?.let { candidato ->

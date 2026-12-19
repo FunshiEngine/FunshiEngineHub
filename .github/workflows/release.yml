@@ -78,6 +78,20 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get install -y fakeroot
 
+      - name: Compilar lanzadores nativos para empaquetar con el Hub
+        shell: bash
+        run: |
+          cmake -S lanzador -B build-lanzador -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build build-lanzador --config Release --parallel
+          cmake --install build-lanzador --config Release --prefix build-lanzador-inst
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            mkdir -p app/recursos-nativos/windows/lanzador
+            cp build-lanzador-inst/*.exe app/recursos-nativos/windows/lanzador/
+          else
+            mkdir -p app/recursos-nativos/linux/lanzador
+            cp build-lanzador-inst/FunshiEngine build-lanzador-inst/FunshiEngineAI build-lanzador-inst/FunshiCLI build-lanzador-inst/FunshiMCP app/recursos-nativos/linux/lanzador/
+          fi
+
       - name: Armar el instalador
         shell: bash
         run: ./gradlew --no-daemon :app:${{ matrix.tarea }} -PappVersion=${{ steps.version.outputs.valor }}

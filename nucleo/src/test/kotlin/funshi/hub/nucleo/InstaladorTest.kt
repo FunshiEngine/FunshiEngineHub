@@ -113,4 +113,23 @@ class InstaladorTest {
             Lanzamiento.comando(c, Herramienta.MOTOR, Plataforma.LINUX_X64, Lanzamiento.argsAbrir(Path.of("/p/a.fnep"))),
         )
     }
+
+    @Test
+    fun actualizarRespetaLasAppsElegidasPorElUsuario() {
+        val (rutas, catalogo, fuente) = armar()
+        val motorNuevo = MotorCatalogo(
+            version = "0.6.32",
+            paquetes = catalogo.motores[0].paquetes,
+            apps = catalogo.motores[0].apps,
+        )
+        val catalogoExt = catalogo.copy(motores = listOf(motorNuevo) + catalogo.motores)
+        val inst = Instalador(rutas, fuente, Plataforma.LINUX_X64)
+        val v1 = inst.instalar(inst.planPara(catalogoExt, catalogo.motores[0], setOf(Herramienta.AI, Herramienta.MCP)))
+        assertEquals(setOf("ai", "mcp"), v1.apps.keys)
+
+        // Actualizar eligiendo solo el motor (sin dependencias opcionales).
+        val v2 = inst.actualizar(catalogoExt, v1.id, motorNuevo, appsElegidas = emptySet())
+        assertEquals("0.6.32", v2.id)
+        assertTrue(v2.apps.isEmpty())
+    }
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import funshi.hub.app.estado.EstadoHub
 import funshi.hub.nucleo.Herramienta
 import funshi.hub.nucleo.Migracion
+import funshi.hub.nucleo.MotorCatalogo
 import funshi.hub.nucleo.ParteDatos
 import funshi.hub.nucleo.ResolucionConflicto
 import funshi.hub.nucleo.Versiones
@@ -85,7 +86,11 @@ private fun FilaMarcable(marcado: Boolean, alCambiar: (Boolean) -> Unit, titulo:
 }
 
 @Composable
-fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
+fun DialogoAgregar(
+    estado: EstadoHub,
+    motorInicial: MotorCatalogo? = null,
+    cerrar: () -> Unit,
+) {
     val catalogo = estado.catalogoActual ?: run { LaunchedEffect(Unit) { cerrar() }; return }
     val motores = catalogo.motoresPara(estado.plataforma)
     if (motores.isEmpty()) {
@@ -97,16 +102,17 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
         )
         return
     }
-    var motor by remember { mutableStateOf(motores.first()) }
+    var motor by remember { mutableStateOf(motorInicial?.takeIf { it in motores } ?: motores.first()) }
     var nombre by remember { mutableStateOf("") }
-    val apps = remember { mutableStateListOf(Herramienta.AI, Herramienta.MCP, Herramienta.CLI) }
+    // Ninguna app opcional viene premarcada: el usuario decide que dependencias instalar.
+    val apps = remember { mutableStateListOf<Herramienta>() }
     val origenes = listOf<String?>(null) + estado.versiones.map { it.id }
     var traerDe by remember { mutableStateOf(estado.versionActiva?.id ?: estado.versiones.firstOrNull()?.id) }
 
     AlertDialog(
         onDismissRequest = cerrar,
         modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
-        title = { Text("Agregar versión") },
+        title = { Text("Instalar FunshiEngine") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Selector("Motor", motores, motor, { m -> "FunshiEngine ${m.version}" + if (m.canal != "estable") " (${m.canal})" else "" }) { motor = it }
@@ -120,12 +126,31 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Column {
-                    Text("Apps", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Dependencias opcionales",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { apps.clear() }) { Text("Solo motor") }
+                        TextButton(onClick = {
+                            apps.clear()
+                            for (h in Herramienta.apps) {
+                                if (catalogo.appMasNueva(motor, h, estado.plataforma) != null) apps.add(h)
+                            }
+                        }) { Text("Todas") }
+                    }
+                    Text(
+                        "El motor se instala siempre. Elegí qué herramientas adicionales querés instalar ahora (podés agregarlas o quitarlas después).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     for (h in Herramienta.apps) {
                         val app = catalogo.appMasNueva(motor, h, estado.plataforma)
                         FilaMarcable(
                             marcado = h in apps && app != null,
-                            alCambiar = { if (it) apps.add(h) else apps.remove(h) },
+                            alCambiar = { if (it) { if (h !in apps) apps.add(h) } else apps.remove(h) },
                             titulo = h.nombre + (app?.let { " ${it.version}" } ?: ""),
                             detalle = if (app == null) "No está en el catálogo para esta plataforma" else descripcionApp[h],
                             habilitado = app != null,
@@ -147,6 +172,69 @@ fun DialogoAgregar(estado: EstadoHub, cerrar: () -> Unit) {
                 estado.instalar(motor, apps.toSet(), nombre, traerDe)
                 cerrar()
             }) { Text("Instalar") }
+        },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+fun DialogoActualizarMotor(estado: EstadoHub, cerrar: () -> Unit) {
+    val catalogo = estado.catalogoActual ?: run { LaunchedEffect(Unit) { cerrar() }; return }
+    val motor = estado.motorNuevo?.motor ?: run { LaunchedEffect(Unit) { cerrar() }; return }
+    val actual = estado.versionActiva ?: run { LaunchedEffect(Unit) { cerrar() }; return }
+    val apps = remember(actual.id, motor.version) {
+        mutableStateListOf<Herramienta>().apply {
+            for (clave in actual.apps.keys) {
+                val h = Herramienta.desdeClave(clave)
+                if (h != null && catalogo.appMasNueva(motor, h, estado.plataforma) != null) add(h)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = cerrar,
+        modifier = Modifier.fillMaxWidth().widthIn(max = 580.dp),
+        title = { Text("Actualizar a FunshiEngine ${motor.version}") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Se instala al lado de ${actual.nombre} con tus proyectos. Elegí qué dependencias querés incluir en la nueva versión:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (motor.notas.isNotBlank()) Text(motor.notas, style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Dependencias opcionales",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { apps.clear() }) { Text("Solo motor") }
+                    TextButton(onClick = {
+                        apps.clear()
+                        for (h in Herramienta.apps) {
+                            if (catalogo.appMasNueva(motor, h, estado.plataforma) != null) apps.add(h)
+                        }
+                    }) { Text("Todas") }
+                }
+                for (h in Herramienta.apps) {
+                    val app = catalogo.appMasNueva(motor, h, estado.plataforma)
+                    FilaMarcable(
+                        marcado = h in apps && app != null,
+                        alCambiar = { if (it) { if (h !in apps) apps.add(h) } else apps.remove(h) },
+                        titulo = h.nombre + (app?.let { " ${it.version}" } ?: ""),
+                        detalle = if (app == null) "No está en el catálogo para esta plataforma" else descripcionApp[h],
+                        habilitado = app != null,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                estado.actualizarMotor(apps.toSet())
+                cerrar()
+            }) { Text("Actualizar") }
         },
         dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
     )

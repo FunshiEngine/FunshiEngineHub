@@ -56,6 +56,10 @@ compose.desktop {
             vendor = "FunshiEngine"
             packageVersion = providers.gradleProperty("appVersion").get()
             includeAllModules = true
+            val recursosNativos = project.layout.projectDirectory.dir("recursos-nativos")
+            if (recursosNativos.asFile.isDirectory) {
+                appResourcesRootDir.set(recursosNativos)
+            }
             linux {
                 iconFile.set(project.file("empaquetado/FunshiHub.png"))
                 menuGroup = "Development"

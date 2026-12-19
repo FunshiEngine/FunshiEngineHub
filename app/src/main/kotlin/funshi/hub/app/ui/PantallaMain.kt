@@ -146,16 +146,16 @@ fun PantallaMain(estado: EstadoHub) {
     }
 }
 
-/** Sin versiones: instalar el motor recomendado con un boton, o elegir en Installs. */
+/** Sin versiones: abrir el selector de motor y dependencias opcionales, o ir a Installs. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InicioSinVersiones(estado: EstadoHub) {
     val m = estado.motorRecomendado
     val c = estado.catalogo
+    var mostrarAgregar by remember { mutableStateOf(false) }
     val texto = when {
-        m != null -> "Se instala FunshiEngine ${m.version} con " +
-            enLista(estado.appsRecomendadas(m).sortedBy { it.ordinal }.map { it.nombre }) +
-            ". Cada versión guarda sus proyectos aparte y se abre desde acá o desde su acceso directo."
+        m != null -> "Podés instalar FunshiEngine ${m.version} y elegir qué dependencias opcionales querés incluir ahora. " +
+            "Cada versión guarda sus proyectos aparte y se abre desde acá o desde su acceso directo."
         c == null -> "Buscando las versiones publicadas de FunshiEngine…"
         c.catalogo == null -> "No se pudieron leer las versiones publicadas. Revisá la conexión, o importá una carpeta del motor desde Installs."
         else -> "Todavía no hay una versión de FunshiEngine publicada para instalar desde el Hub en este sistema."
@@ -168,7 +168,7 @@ private fun InicioSinVersiones(estado: EstadoHub) {
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 if (m != null) {
-                    Button(onClick = { estado.instalarRecomendado() }, enabled = estado.trabajo == null) {
+                    Button(onClick = { mostrarAgregar = true }, enabled = estado.trabajo == null) {
                         Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Instalar FunshiEngine ${m.version}")
@@ -179,6 +179,9 @@ private fun InicioSinVersiones(estado: EstadoHub) {
                 }
             }
         }
+    }
+    if (mostrarAgregar && m != null) {
+        DialogoAgregar(estado, cerrar = { mostrarAgregar = false }, motorInicial = m)
     }
 }
 
@@ -218,13 +221,17 @@ private fun TarjetaPrevia(estado: EstadoHub, p: InstalacionPrevia) {
 /** Motor o Hub nuevos. Las apps nuevas se ven en Dependencias. */
 @Composable
 private fun AvisosActualizacion(estado: EstadoHub) {
+    var mostrarActualizarMotor by remember { mutableStateOf(false) }
     estado.motorNuevo?.let { n ->
         AvisoNuevo(
             "FunshiEngine ${n.motor.version} ya salió",
             "Se instala al lado de ${estado.versionActiva?.nombre ?: n.instaladoMasNuevo}, con tus proyectos, y la versión que usás ahora queda en Installs.",
             "Actualizar",
             enabled = estado.trabajo == null,
-        ) { estado.actualizarMotor() }
+        ) { mostrarActualizarMotor = true }
+    }
+    if (mostrarActualizarMotor) {
+        DialogoActualizarMotor(estado, cerrar = { mostrarActualizarMotor = false })
     }
     estado.hubNuevo?.let { n ->
         if (n.paquete != null) {

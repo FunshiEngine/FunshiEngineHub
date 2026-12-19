@@ -274,13 +274,20 @@ class EstadoHub(
         instalar(m, appsRecomendadas(m), m.version, null)
     }
 
-    /** Pasa la version activa al motor nuevo, con sus datos; la vieja queda en Installs. */
-    fun actualizarMotor() {
+    /** Pasa la version activa al motor nuevo con las apps elegidas y sus datos; la vieja queda en Installs. */
+    fun actualizarMotor(appsElegidas: Set<Herramienta>? = null) {
         val c = catalogoActual ?: return
         val nuevo = motorNuevo?.motor ?: return
         val v = versionActiva ?: return
         enSegundoPlano("Actualizando a FunshiEngine ${nuevo.version}", "Preparando") {
-            instalador.actualizar(c, v.id, nuevo, { e -> informar("Actualizando a FunshiEngine ${nuevo.version}", e) }, { cancelarTrabajo })
+            instalador.actualizar(
+                c,
+                v.id,
+                nuevo,
+                { e -> informar("Actualizando a FunshiEngine ${nuevo.version}", e) },
+                { cancelarTrabajo },
+                appsElegidas = appsElegidas,
+            )
             "FunshiEngine ${nuevo.version} quedó instalado con los proyectos de ${v.nombre}. La versión ${v.id} sigue en Installs."
         }
     }

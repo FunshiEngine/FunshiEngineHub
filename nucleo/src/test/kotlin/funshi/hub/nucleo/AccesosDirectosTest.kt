@@ -273,4 +273,69 @@ class AccesosDirectosTest {
         val texto = escritorio.resolve("FunshiEngineGL.desktop").readText()
         assertTrue(texto.contains("Icon=${imgDir.resolve("FunshiEngineGL_Isotipo_Blanco.png").toAbsolutePath().normalize()}"))
     }
+
+    @Test
+    fun windowsUsaRutaAbsolutaDeWscriptYDespliegaLanzadorNativoEmpaquetado() {
+        val rutas = RutasHub(tmp.resolve("hub-win-abs"))
+        val escritorio = tmp.resolve("Desktop-win")
+        val comandos = mutableListOf<List<String>>()
+        val envFalso: (String) -> String? = { k -> if (k == "SystemRoot") "C:\\Windows" else null }
+        val accesosSinNativo = AccesosDirectos(
+            rutas = rutas,
+            plataforma = Plataforma.WINDOWS_X64,
+            escritorio = escritorio,
+            aplicaciones = null,
+            env = envFalso,
+            recursosApp = null,
+        ) { cmd ->
+            comandos += cmd
+            true
+        }
+        armarVersion(rutas, "0.6.33", Plataforma.WINDOWS_X64, conAi = false, conIconos = false)
+        val vs = Versiones(rutas).apply { activar("0.6.33") }
+        accesosSinNativo.sincronizar(vs)
+
+        assertEquals(1, comandos.size)
+        assertTrue(comandos[0].last().contains("C:\\Windows\\System32\\wscript.exe"))
+
+        // Ahora con lanzador nativo empaquetado en recursosApp: se copia a <HUB>/bin y el .lnk apunta directo a el.
+        val recursos = tmp.resolve("recursos-hub")
+        val lanzadorOrigen = recursos.resolve("lanzador/FunshiEngine.exe")
+        Files.createDirectories(lanzadorOrigen.parent)
+        Files.writeString(lanzadorOrigen, "MZ-stub")
+        val comandosNativo = mutableListOf<List<String>>()
+        val accesosConNativo = AccesosDirectos(
+            rutas = rutas,
+            plataforma = Plataforma.WINDOWS_X64,
+            escritorio = escritorio,
+            aplicaciones = null,
+            env = envFalso,
+            recursosApp = recursos,
+        ) { cmd ->
+            comandosNativo += cmd
+            true
+        }
+        accesosConNativo.sincronizar(vs)
+
+        val desplegado = rutas.bin.resolve("FunshiEngine.exe").toAbsolutePath().normalize()
+        assertTrue(Files.isRegularFile(desplegado))
+        assertEquals(1, comandosNativo.size)
+        assertTrue(comandosNativo[0].last().contains(desplegado.toString()))
+    }
+
+    @Test
+    fun windowsResuelveEscritorioEnOneDriveSiExiste() {
+        val perfil = tmp.resolve("usuario")
+        val onedriveDesktop = tmp.resolve("OneDrive/Desktop")
+        Files.createDirectories(perfil)
+        Files.createDirectories(onedriveDesktop)
+        val env: (String) -> String? = { k ->
+            when (k) {
+                "USERPROFILE" -> perfil.toString()
+                "OneDrive" -> onedriveDesktop.parent.toString()
+                else -> null
+            }
+        }
+        assertEquals(onedriveDesktop, AccesosDirectos.resolverEscritorio(Plataforma.WINDOWS_X64, env, perfil.toString()))
+    }
 }
