@@ -183,7 +183,9 @@ class AccesosDirectosTest {
         assertTrue(glVbs.readText().contains("FunshiEngineGL.exe"))
         assertTrue(aiVbs.readText().contains("FunshiEngineAI.exe"))
         assertEquals(2, comandos.size)
-        assertTrue(comandos[0].first() == "powershell.exe")
+        // En Windows se usa la ruta completa de System32 si existe; si no, el
+        // nombre suelto. Los dos terminan en powershell.exe.
+        assertTrue(comandos[0].first().endsWith("powershell.exe", ignoreCase = true))
         assertTrue(comandos[0].last().contains("FunshiEngineGL.lnk"))
         assertTrue(comandos[1].last().contains("FunshiEngineAI.lnk"))
 
